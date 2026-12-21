@@ -10,7 +10,6 @@ env:
   CERTIFICATE_OSX_P12: ${{ secrets.CERTIFICATE_OSX_P12 }}
   DECODE_PASSWORD: ${{ secrets.DECODE_PASSWORD }}
   DISTRIBUTION_ID: ${{ secrets.DISTRIBUTION_ID }}
-  GH_TOKEN: ${{ secrets.GH_TOKEN }}
   KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
   S3_BUCKET: s3://noovolari-leapp-website-distribution
   TEAM_REPOSITORY: '' # ${{ secrets.TEAM_REPOSITORY }}
@@ -79,7 +78,6 @@ jobs:
         with:
           repository: ${{ env.TEAM_REPOSITORY }}
           ref: main
-          token: ${{ secrets.GH_TOKEN }}
           path: leapp-team
       - uses: actions/setup-python@v4
         with:
@@ -176,7 +174,6 @@ jobs:
         with:
           repository: ${{ env.TEAM_REPOSITORY }}
           ref: main
-          token: ${{ secrets.GH_TOKEN }}
           path: leapp-team
       - uses: actions/setup-node@v4
         with:
@@ -247,7 +244,6 @@ jobs:
         with:
           repository: ${{ env.TEAM_REPOSITORY }}
           ref: main
-          token: ${{ secrets.GH_TOKEN }}
           path: leapp-team
       - uses: actions/setup-python@v4
         with:
@@ -353,7 +349,6 @@ jobs:
         with:
           repository: ${{ env.TEAM_REPOSITORY }}
           ref: main
-          token: ${{ secrets.GH_TOKEN }}
           path: leapp-team
       - uses: actions/setup-python@v4
         with:
@@ -515,6 +510,8 @@ jobs:
   publish-github-release:
     runs-on: ubuntu-latest
     environment: prod
+    permissions:
+      contents: write
     needs: [ invalidate-distribution, tag-validation ]
     if: needs.tag-validation.outputs.validator == 1
     steps:
@@ -523,7 +520,7 @@ jobs:
       - name: Create GitHub Release
         uses: ncipollo/release-action@v1
         with:
-          token: ${{ secrets.GH_TOKEN }}
+          token: ${{ secrets.GITHUB_TOKEN }}
           body: "Full changelog & Downloads ⇒ https://www.leapp.cloud/releases"
           tag: ${{ needs.tag-validation.outputs.tag-version }}
 

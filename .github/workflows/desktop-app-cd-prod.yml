@@ -466,6 +466,14 @@ jobs:
         run: |
           TAG_VERSION=${{ needs.tag-validation.outputs.tag-version }}
           TAG_VERSION=${TAG_VERSION:1}
+          # Keep what latest/ served before this release, once per release (a re-run must not overwrite it):
+          # rollback = copy it back to latest/ and invalidate CloudFront.
+          BACKUP="${{ env.S3_BUCKET }}/backup/latest-before-${TAG_VERSION}/"
+          if aws s3 ls "$BACKUP" >/dev/null 2>&1; then
+            echo "Backup $BACKUP already exists, kept as is"
+          else
+            aws s3 sync "${{ env.S3_BUCKET }}/latest/" "$BACKUP"
+          fi
           aws s3 rm "${{ env.S3_BUCKET }}/latest" --recursive
           aws s3 cp "${{ env.S3_BUCKET }}/${TAG_VERSION}/" "${{ env.S3_BUCKET }}/latest" --recursive
 

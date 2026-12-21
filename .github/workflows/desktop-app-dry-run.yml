@@ -151,7 +151,7 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: ${{ runner.os == 'macOS' && 'true' || 'false' }}
         # Notarization sometimes runs past Apple's time: like the release workflow, macOS
         # gets 5 attempts of 20 minutes. Linux builds once.
-        uses: nick-fields/retry@v3
+        uses: nick-fields/retry@ce71cc2ab81d554ebbe88c79ab5975992d79ba08 # v3.0.2
         with:
           timeout_minutes: ${{ runner.os == 'macOS' && 20 || 45 }}
           max_attempts: ${{ runner.os == 'macOS' && 5 || 1 }}
@@ -333,7 +333,7 @@ jobs:
       - name: Sign in to Azure (GitHub OIDC)
         id: azure-login
         if: steps.azure-config.outcome == 'success'
-        uses: azure/login@v2
+        uses: azure/login@514eba5804f0f7e4d1ff10eb33856fe14bc5f3f2 # v2.3.2
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}

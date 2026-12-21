@@ -5,18 +5,18 @@ on:
     branches:
       - master
 
-env:
-  GH_TOKEN: ${{ secrets.GH_TOKEN }}
+permissions:
+  contents: write # mike pushes the site to gh-pages
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
       - name: checkout
-        uses: actions/checkout@v2
+        uses: actions/checkout@v4
 
       - name: setup-python-3.11
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v5
         with:
           python-version: 3.11
 
@@ -30,7 +30,6 @@ jobs:
           pip install mkdocs-video
           pip install mkdocs-img2fig-plugin
           pip install mkdocs-git-revision-date-plugin
-          pip install git+https://${GH_TOKEN}@github.com/squidfunk/mkdocs-material-insiders.git
           pip install mkdocs-minify-plugin
           pip install mike==1.1.2
 

@@ -1,8 +1,9 @@
 name: Content guard
 
-# Fails when the repository would contain a path or a line matching the patterns kept in the repository variables
-# PUBLIC_GUARD_PATHS and PUBLIC_GUARD_CONTENT (one extended regex per line). Fails closed when they are missing.
-# Only file names and line numbers are printed.
+# Fails when the repository would contain a path or a line matching the patterns kept in the repository secrets
+# PUBLIC_GUARD_PATHS and PUBLIC_GUARD_CONTENT (one extended regex per line), masked in the log. Fails closed when
+# they are missing (also on pull requests from forks, which receive no secrets). Only file names and line numbers
+# are printed.
 
 on:
   pull_request:
@@ -17,18 +18,18 @@ permissions:
 jobs:
   content-guard:
     runs-on: ubuntu-latest
-    env:
-      PATHS: ${{ vars.PUBLIC_GUARD_PATHS }}
-      CONTENT: ${{ vars.PUBLIC_GUARD_CONTENT }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - name: Check paths and content
         shell: bash
+        env:
+          PATHS: ${{ secrets.PUBLIC_GUARD_PATHS }}
+          CONTENT: ${{ secrets.PUBLIC_GUARD_CONTENT }}
         run: |
           if [ -z "$PATHS" ] || [ -z "$CONTENT" ]; then
-            echo "::error::content guard not configured (repository variables missing)"
+            echo "::error::content guard not configured (repository secrets missing)"
             exit 1
           fi
           printf '%s\n' "$PATHS" | sed '/^$/d' > "$RUNNER_TEMP/paths"

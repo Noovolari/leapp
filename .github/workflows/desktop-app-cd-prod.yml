@@ -5,17 +5,11 @@ on:
     branches:
       - master
 
+# Secrets are passed only to the steps that use them (signing, notarisation, CloudFront),
+# never as workflow-level env, so they do not reach the other jobs and actions.
 env:
-  CERTIFICATE_APPLICATION_OSX_P12: ${{ secrets.CERTIFICATE_APPLICATION_OSX_P12 }}
-  CERTIFICATE_OSX_P12: ${{ secrets.CERTIFICATE_OSX_P12 }}
-  DECODE_PASSWORD: ${{ secrets.DECODE_PASSWORD }}
-  DISTRIBUTION_ID: ${{ secrets.DISTRIBUTION_ID }}
-  KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
   S3_BUCKET: s3://noovolari-leapp-website-distribution
   TEAM_REPOSITORY: '' # ${{ secrets.TEAM_REPOSITORY }}
-  APPLE_ID: ${{ secrets.APPLE_ID }}
-  APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-  APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
 
 jobs:
   tag-validation:
@@ -145,6 +139,34 @@ jobs:
           cd packages/desktop-app
           npm install
           npm run release-win
+
+      # Same check as the dry run: an unsigned build stops here, before anything is uploaded.
+      - name: Verify the Windows signatures
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $release = Join-Path $PWD 'packages/desktop-app/release'
+          $setup = Get-ChildItem $release -Filter 'Leapp Setup *.exe' | Select-Object -First 1
+          if (-not $setup) { throw 'Leapp Setup *.exe not found' }
+          # The uninstaller is checked as it ships: install silently, then read it.
+          Start-Process -FilePath $setup.FullName -ArgumentList '/S' -Wait
+          $uninstaller = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'Uninstall Leapp.exe' | Select-Object -First 1
+          if (-not $uninstaller) { throw 'Uninstall Leapp.exe not found after a silent install' }
+          $files = @($setup.FullName, (Join-Path $release 'win-unpacked/Leapp.exe'), $uninstaller.FullName)
+          $bad = 0
+          foreach ($file in $files) {
+            $sig = Get-AuthenticodeSignature -FilePath $file
+            $subject = if ($sig.SignerCertificate) { $sig.SignerCertificate.Subject } else { 'no signer' }
+            $timestamped = [bool]$sig.TimeStamperCertificate
+            Write-Host "$(Split-Path $file -Leaf): $($sig.Status) | $subject | timestamped: $timestamped"
+            if ($sig.Status -ne 'Valid' -or $subject -notmatch '(^|,\s*)CN=BESHARP SPA(,|$)' -or -not $timestamped) { $bad++ }
+          }
+          if ($bad) { throw "$bad file(s) not signed by CN=BESHARP SPA" }
+
+      - name: Package Win desktop app
+        shell: bash
+        run: |
+          cd packages/desktop-app
           rm -Rf ./release/win-unpacked
           rm -Rf ./release/.cache
           rm -Rf ./release/builder-debug.yml
@@ -272,40 +294,54 @@ jobs:
           npm run test
           npm run enable-team-features-prod
 
+      - name: Import the macOS signing certificates
+        env:
+          CERTIFICATE_OSX_P12: ${{ secrets.CERTIFICATE_OSX_P12 }}
+          CERTIFICATE_APPLICATION_OSX_P12: ${{ secrets.CERTIFICATE_APPLICATION_OSX_P12 }}
+          DECODE_PASSWORD: ${{ secrets.DECODE_PASSWORD }}
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+        run: |
+          KEY_CHAIN=build.keychain
+          echo "$CERTIFICATE_OSX_P12" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          echo "$CERTIFICATE_APPLICATION_OSX_P12" | base64 --decode > "$RUNNER_TEMP/certificate-application.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEY_CHAIN"
+          # Without this the keychain locks after 5 minutes, in the middle of a build.
+          security set-keychain-settings -lut 21600 "$KEY_CHAIN"
+          security list-keychains -s login.keychain "$KEY_CHAIN"
+          security default-keychain -s "$KEY_CHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEY_CHAIN"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$KEY_CHAIN" -P "$DECODE_PASSWORD" -T /usr/bin/codesign
+          security import "$RUNNER_TEMP/certificate-application.p12" -k "$KEY_CHAIN" -P "$DECODE_PASSWORD" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP"/*.p12
+          security set-key-partition-list -S apple-tool:,apple:,codesign:, -s -k "$KEYCHAIN_PASSWORD" "$KEY_CHAIN" > /dev/null
+          security find-identity -v -p codesigning "$KEY_CHAIN"
+
       - name: Build macOS x64 desktop app
         uses: nick-fields/retry@ce71cc2ab81d554ebbe88c79ab5975992d79ba08 # v3.0.2
         env:
-          APPLE_NOTARISATION_PASSWORD: ${{ secrets.APPLE_NOTARISATION_PASSWORD }}
+          # notarisation by electron-builder
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         with:
           timeout_minutes: 20
           max_attempts: 5
           command: |
             cd packages/desktop-app
-            KEY_CHAIN=build.keychain
-            CERTIFICATE_P12=certificate.p12
-            CERTIFICATE_APPLICATION_P12=certificate-application.p12
-            echo "Recreate the certificate from the secure environment variable"
-            echo "security create-keychain"
-            echo "${{ env.CERTIFICATE_OSX_P12 }}" | base64 --decode > $CERTIFICATE_P12
-            echo "${{ env.CERTIFICATE_APPLICATION_OSX_P12 }}" | base64 --decode > $CERTIFICATE_APPLICATION_P12
-            security create-keychain -p ${{ env.KEYCHAIN_PASSWORD }} $KEY_CHAIN
-            echo "security list-keychains"
-            security list-keychains -s login.keychain build.keychain
-            echo "security default-keychain"
-            security default-keychain -s $KEY_CHAIN
-            echo "security unlock-keychain"
-            security unlock-keychain -p ${{ env.KEYCHAIN_PASSWORD }} $KEY_CHAIN
-            echo "security import"
-            security import $CERTIFICATE_P12 -k $KEY_CHAIN -P '${{ env.DECODE_PASSWORD }}' -T /usr/bin/codesign;
-            security import $CERTIFICATE_APPLICATION_P12 -k $KEY_CHAIN -P '${{ env.DECODE_PASSWORD }}' -T /usr/bin/codesign;
-            echo "security find-identity"
-            security find-identity -v
-            echo "security set-key-partition-list"
-            security set-key-partition-list -S apple-tool:,apple:,codesign:, -s -k ${{ env.KEYCHAIN_PASSWORD }} $KEY_CHAIN
-            rm -fr *.p12
             npm install
             npm run set-target-x64
             npm run release-mac
+
+      # Same check as the dry run: an unsigned or unnotarised build stops here, before anything is uploaded.
+      - name: Verify the macOS signature and notarization
+        run: |
+          cd packages/desktop-app/release
+          APP=$(find . -maxdepth 2 -name 'Leapp.app' -type d | head -n 1)
+          test -n "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          xcrun stapler validate "$APP"
+          spctl --assess --type execute --verbose=2 "$APP"
+          lipo -archs "$APP/Contents/MacOS/Leapp" | grep -qw x86_64
 
       - name: Clean build
         run: |
@@ -377,40 +413,54 @@ jobs:
           npm run test
           npm run enable-team-features-prod
 
+      - name: Import the macOS signing certificates
+        env:
+          CERTIFICATE_OSX_P12: ${{ secrets.CERTIFICATE_OSX_P12 }}
+          CERTIFICATE_APPLICATION_OSX_P12: ${{ secrets.CERTIFICATE_APPLICATION_OSX_P12 }}
+          DECODE_PASSWORD: ${{ secrets.DECODE_PASSWORD }}
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+        run: |
+          KEY_CHAIN=build.keychain
+          echo "$CERTIFICATE_OSX_P12" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          echo "$CERTIFICATE_APPLICATION_OSX_P12" | base64 --decode > "$RUNNER_TEMP/certificate-application.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEY_CHAIN"
+          # Without this the keychain locks after 5 minutes, in the middle of a build.
+          security set-keychain-settings -lut 21600 "$KEY_CHAIN"
+          security list-keychains -s login.keychain "$KEY_CHAIN"
+          security default-keychain -s "$KEY_CHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEY_CHAIN"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$KEY_CHAIN" -P "$DECODE_PASSWORD" -T /usr/bin/codesign
+          security import "$RUNNER_TEMP/certificate-application.p12" -k "$KEY_CHAIN" -P "$DECODE_PASSWORD" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP"/*.p12
+          security set-key-partition-list -S apple-tool:,apple:,codesign:, -s -k "$KEYCHAIN_PASSWORD" "$KEY_CHAIN" > /dev/null
+          security find-identity -v -p codesigning "$KEY_CHAIN"
+
       - name: Build macOS arm64 desktop app
         uses: nick-fields/retry@ce71cc2ab81d554ebbe88c79ab5975992d79ba08 # v3.0.2
         env:
-          APPLE_NOTARISATION_PASSWORD: ${{ secrets.APPLE_NOTARISATION_PASSWORD }}
+          # notarisation by electron-builder
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         with:
           timeout_minutes: 20
           max_attempts: 5
           command: |
             cd packages/desktop-app
-            KEY_CHAIN=build.keychain
-            CERTIFICATE_P12=certificate.p12
-            CERTIFICATE_APPLICATION_P12=certificate-application.p12
-            echo "Recreate the certificate from the secure environment variable"
-            echo "security create-keychain"
-            echo "${{ env.CERTIFICATE_OSX_P12 }}" | base64 --decode > $CERTIFICATE_P12
-            echo "${{ env.CERTIFICATE_APPLICATION_OSX_P12 }}" | base64 --decode > $CERTIFICATE_APPLICATION_P12
-            security create-keychain -p ${{ env.KEYCHAIN_PASSWORD }} $KEY_CHAIN
-            echo "security list-keychains"
-            security list-keychains -s login.keychain build.keychain
-            echo "security default-keychain"
-            security default-keychain -s $KEY_CHAIN
-            echo "security unlock-keychain"
-            security unlock-keychain -p ${{ env.KEYCHAIN_PASSWORD }} $KEY_CHAIN
-            echo "security import"
-            security import $CERTIFICATE_P12 -k $KEY_CHAIN -P '${{ env.DECODE_PASSWORD }}' -T /usr/bin/codesign;
-            security import $CERTIFICATE_APPLICATION_P12 -k $KEY_CHAIN -P '${{ env.DECODE_PASSWORD }}' -T /usr/bin/codesign;
-            echo "security find-identity"
-            security find-identity -v
-            echo "security set-key-partition-list"
-            security set-key-partition-list -S apple-tool:,apple:,codesign:, -s -k ${{ env.KEYCHAIN_PASSWORD }} $KEY_CHAIN
-            rm -fr *.p12
             npm install
             npm run set-target-arm64
             npm run release-mac
+
+      # Same check as the dry run: an unsigned or unnotarised build stops here, before anything is uploaded.
+      - name: Verify the macOS signature and notarization
+        run: |
+          cd packages/desktop-app/release
+          APP=$(find . -maxdepth 2 -name 'Leapp.app' -type d | head -n 1)
+          test -n "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          xcrun stapler validate "$APP"
+          spctl --assess --type execute --verbose=2 "$APP"
+          lipo -archs "$APP/Contents/MacOS/Leapp" | grep -qw arm64
 
       - name: Clean build
         run: |
@@ -511,8 +561,10 @@ jobs:
           aws-region: eu-west-1
 
       - name: Invalidate distribution
+        env:
+          DISTRIBUTION_ID: ${{ secrets.DISTRIBUTION_ID }}
         run: |
-          aws cloudfront create-invalidation --distribution-id ${{ env.DISTRIBUTION_ID }} --paths "/*"
+          aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION_ID" --paths "/*"
 
 
   publish-github-release:

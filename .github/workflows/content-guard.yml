@@ -1,0 +1,44 @@
+name: Content guard
+
+# Fails when the repository would contain a path or a line matching the patterns kept in the repository variables
+# PUBLIC_GUARD_PATHS and PUBLIC_GUARD_CONTENT (one extended regex per line). Fails closed when they are missing.
+# Only file names and line numbers are printed.
+
+on:
+  pull_request:
+  push:
+    branches:
+      - master
+      - 'release/**'
+
+permissions:
+  contents: read
+
+jobs:
+  content-guard:
+    runs-on: ubuntu-latest
+    env:
+      PATHS: ${{ vars.PUBLIC_GUARD_PATHS }}
+      CONTENT: ${{ vars.PUBLIC_GUARD_CONTENT }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check paths and content
+        shell: bash
+        run: |
+          if [ -z "$PATHS" ] || [ -z "$CONTENT" ]; then
+            echo "::error::content guard not configured (repository variables missing)"
+            exit 1
+          fi
+          printf '%s\n' "$PATHS" | sed '/^$/d' > "$RUNNER_TEMP/paths"
+          printf '%s\n' "$CONTENT" | sed '/^$/d' > "$RUNNER_TEMP/content"
+          status=0
+          if git ls-files | grep -E -f "$RUNNER_TEMP/paths" > "$RUNNER_TEMP/bad-paths"; then
+            echo "::error::paths that must not be in this repository:"; cat "$RUNNER_TEMP/bad-paths"; status=1
+          fi
+          if git grep -I -n -E -f "$RUNNER_TEMP/content" -- . ':!.github/workflows/content-guard.yml' | cut -d: -f1,2 > "$RUNNER_TEMP/bad-lines" && [ -s "$RUNNER_TEMP/bad-lines" ]; then
+            echo "::error::lines that must not be in this repository (file:line):"; cat "$RUNNER_TEMP/bad-lines"; status=1
+          fi
+          [ "$status" -eq 0 ] && echo "content guard: ok"
+          exit "$status"

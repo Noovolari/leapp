@@ -38,10 +38,10 @@ jobs:
           TAG_WITHOUT_V=${TAG:1}
           REGEX="^v[0-9]+\.[0-9]+.[0-9]+"
           if [[ $TAG =~ $REGEX ]]; then IS_VALID_TAG=1; else IS_VALID_TAG=0; fi;
-          echo "::set-output name=VALID_TAG::$IS_VALID_TAG"
-          echo "::set-output name=TAG_VERSION::$TAG"
-          echo "::set-output name=TAG_VERSION::$TAG"
-          echo "::set-output name=TAG_VERSION_WITHOUT_V::$TAG_WITHOUT_V"
+          echo "VALID_TAG=$IS_VALID_TAG" >> "$GITHUB_OUTPUT"
+          echo "TAG_VERSION=$TAG" >> "$GITHUB_OUTPUT"
+          echo "TAG_VERSION=$TAG" >> "$GITHUB_OUTPUT"
+          echo "TAG_VERSION_WITHOUT_V=$TAG_WITHOUT_V" >> "$GITHUB_OUTPUT"
 
       - name: If valid tag set
         if: steps.validator.outputs.VALID_TAG == 1
@@ -469,7 +469,7 @@ jobs:
   publish-changelog:
     runs-on: ubuntu-latest
     environment: prod
-    needs: [ publish-draft ]
+    needs: [ tag-validation, publish-draft ]
     if: needs.tag-validation.outputs.validator == 1
     steps:
       - uses: actions/checkout@v3
@@ -490,7 +490,7 @@ jobs:
   invalidate-distribution:
     runs-on: ubuntu-latest
     environment: prod
-    needs: [ publish-changelog ]
+    needs: [ tag-validation, publish-changelog ]
     if: needs.tag-validation.outputs.validator == 1
     steps:
       - uses: actions/checkout@v3

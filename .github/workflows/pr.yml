@@ -1,7 +1,9 @@
 name: Pull Request semantic versioning check
 
+# pull_request, not pull_request_target: GitHub blocks pull_request_target on public repositories by
+# default, and the title check needs no secret, only read access to the pull request.
 on:
-  pull_request_target:
+  pull_request:
     types:
       - opened
       - edited

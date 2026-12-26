@@ -20,7 +20,7 @@ module.exports = {
     const gitHubOrganization = "Noovolari"
     const gitHubRepo = "homebrew-brew"
     const npmPath = "@noovolari/leapp-cli"
-    const tarballTargets = "darwin-x64"
+    const tarballTargets = "darwin-arm64"
     const s3Bucket = "noovolari-leapp-website-distribution-cli"
     const bucketRegion = "eu-west-1"
 

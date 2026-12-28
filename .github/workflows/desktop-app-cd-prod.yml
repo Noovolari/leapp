@@ -184,6 +184,25 @@ jobs:
           name: Leapp-windows-release.zip
           path: packages/desktop-app/release/Leapp-windows-release.zip
 
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: eu-west-1
+
+      # latest.yml names the setup with dashes, electron-builder writes it with spaces: publish both names.
+      - name: Release draft to S3
+        shell: bash
+        run: |
+          cd packages/desktop-app
+          TAG_VERSION=${{ needs.tag-validation.outputs.tag-version }}
+          TAG_VERSION=${TAG_VERSION:1}
+          rm "./release/Leapp-windows-release.zip"
+          cp "./release/Leapp Setup ${TAG_VERSION}.exe" "./release/Leapp-Setup-${TAG_VERSION}.exe"
+          cp "./release/Leapp Setup ${TAG_VERSION}.exe.blockmap" "./release/Leapp-Setup-${TAG_VERSION}.exe.blockmap"
+          aws s3 cp ./release/ "${{ env.S3_BUCKET }}/${TAG_VERSION}/" --recursive
+
   build-linux:
     runs-on: ubuntu-latest
     needs: [ tag-validation ]
@@ -353,9 +372,7 @@ jobs:
           rm -Rf ./release/builder-effective-config.yaml
           TAG_VERSION=${{ needs.tag-validation.outputs.tag-version }}
           TAG_VERSION=${TAG_VERSION:1}
-          rm "./release/Leapp-${TAG_VERSION}-mac.zip"
-          rm "./release/Leapp-${TAG_VERSION}-mac.zip.blockmap"
-          zip "./release/Leapp-${TAG_VERSION}-mac.zip" "./release/Leapp-${TAG_VERSION}.dmg"
+          # Leapp-X-mac.zip stays as electron-builder wrote it: latest-mac.yml declares its hash.
           zip "./release/Leapp-mac.zip" "./release/Leapp-${TAG_VERSION}.dmg"
 
       - name: Configure AWS credentials
@@ -473,8 +490,9 @@ jobs:
           rm -Rf ./release/mac-arm64
           TAG_VERSION=${{ needs.tag-validation.outputs.tag-version }}
           TAG_VERSION=${TAG_VERSION:1}
-          rm "./release/Leapp-${TAG_VERSION}-arm64-mac.zip"
-          rm "./release/Leapp-${TAG_VERSION}-arm64-mac.zip.blockmap"
+          # Leapp-X-arm64-mac.zip stays: latest-mac.yml names it. Both macOS jobs write latest-mac.yml in the same
+          # S3 folder, so this one is renamed and check-update-files merges the two.
+          mv ./release/latest-mac.yml ./release/latest-mac-arm64.yml
           zip "./release/Leapp-${TAG_VERSION}-mac-arm64.zip" "./release/Leapp-${TAG_VERSION}-arm64.dmg"
           zip "./release/Leapp-arm-mac.zip" "./release/Leapp-${TAG_VERSION}-arm64.dmg"
 
@@ -493,10 +511,39 @@ jobs:
           aws s3 cp ./release/ "${{ env.S3_BUCKET }}/${TAG_VERSION}/" --recursive
 
 
+  # Before the prod approval: wrong or missing files stop the release while latest/ is still untouched.
+  check-update-files:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    needs: [ tag-validation, build-linux, build-win, build-macos-arm, build-macos-x64 ]
+    if: needs.tag-validation.outputs.validator == 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: eu-west-1
+
+      - name: Check the update files
+        run: |
+          TAG_VERSION=${{ needs.tag-validation.outputs.tag-version }}
+          TAG_VERSION=${TAG_VERSION:1}
+          DRAFT="${{ env.S3_BUCKET }}/${TAG_VERSION}"
+          aws s3 cp "$DRAFT/" ./draft/ --recursive --only-show-errors
+          node .github/scripts/check-update-files.mjs ./draft "$TAG_VERSION"
+          aws s3 cp ./draft/latest-mac.yml "$DRAFT/latest-mac.yml"
+          aws s3 rm "$DRAFT/latest-mac-arm64.yml"
+
   publish-draft:
     runs-on: ubuntu-latest
     environment: prod
-    needs: [ tag-validation, build-linux, build-win, build-macos-arm, build-macos-x64 ]
+    needs: [ tag-validation, check-update-files ]
     if: needs.tag-validation.outputs.validator == 1
     steps:
 

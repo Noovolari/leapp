@@ -27,7 +27,7 @@ $ npm install -g @noovolari/leapp-cli
 $ leapp COMMAND
 running command...
 $ leapp (--version)
-@noovolari/leapp-cli/0.1.65 linux-x64 node-v26.13.0
+@noovolari/leapp-cli/0.1.66 darwin-arm64 node-v26.13.0
 $ leapp --help [COMMAND]
 USAGE
   $ leapp COMMAND

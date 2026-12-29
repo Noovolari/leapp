@@ -12,7 +12,7 @@ SAML 2.0 Identity providers URL management
 
 Create a new identity provider URL
 
-```
+```console
 USAGE
   $ leapp idp-url create [--idpUrl <value>]
 
@@ -28,13 +28,13 @@ EXAMPLES
   $leapp idp-url create --idpUrl ADDRESS
 ```
 
-_See code: [src/commands/idp-url/create.ts](https://github.com/noovolari/leapp/blob/v0.1.65/src/commands/idp-url/create.ts)_
+_See code: [src/commands/idp-url/create.ts](https://github.com/noovolari/leapp/blob/v0.1.66/src/commands/idp-url/create.ts)_
 
 ## `leapp idp-url delete`
 
 Delete an identity provider URL
 
-```
+```console
 USAGE
   $ leapp idp-url delete [--idpUrlId <value>] [-f]
 
@@ -53,13 +53,13 @@ EXAMPLES
   $leapp idp-url delete --idpUrlId ID [--force, -f]
 ```
 
-_See code: [src/commands/idp-url/delete.ts](https://github.com/noovolari/leapp/blob/v0.1.65/src/commands/idp-url/delete.ts)_
+_See code: [src/commands/idp-url/delete.ts](https://github.com/noovolari/leapp/blob/v0.1.66/src/commands/idp-url/delete.ts)_
 
 ## `leapp idp-url edit`
 
 Edit an identity provider URL
 
-```
+```console
 USAGE
   $ leapp idp-url edit [--idpUrlId <value>] [--idpUrl <value>]
 
@@ -76,13 +76,13 @@ EXAMPLES
   $leapp idp-url edit --idpUrlId ID --idpUrl ADDRESS
 ```
 
-_See code: [src/commands/idp-url/edit.ts](https://github.com/noovolari/leapp/blob/v0.1.65/src/commands/idp-url/edit.ts)_
+_See code: [src/commands/idp-url/edit.ts](https://github.com/noovolari/leapp/blob/v0.1.66/src/commands/idp-url/edit.ts)_
 
 ## `leapp idp-url list`
 
 Show identity providers list
 
-```
+```console
 USAGE
   $ leapp idp-url list [--columns <value> | -x] [--sort <value>] [--filter <value>] [--output csv|json|yaml |  |
     [--csv | --no-truncate]] [--no-header | ]
@@ -105,4 +105,4 @@ EXAMPLES
   $leapp idp-url list
 ```
 
-_See code: [src/commands/idp-url/list.ts](https://github.com/noovolari/leapp/blob/v0.1.65/src/commands/idp-url/list.ts)_
+_See code: [src/commands/idp-url/list.ts](https://github.com/noovolari/leapp/blob/v0.1.66/src/commands/idp-url/list.ts)_

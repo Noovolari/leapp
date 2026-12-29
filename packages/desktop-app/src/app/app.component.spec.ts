@@ -89,6 +89,7 @@ describe("AppComponent", () => {
         teamMemberTeamName: "t",
       },
     });
+    constants.disablePluginSystem = false;
   });
 
   it("Should listen for deep links", () => {

@@ -14,7 +14,7 @@ import { MessageToasterService } from "../../services/message-toaster.service";
 import { AppProviderService } from "../../services/app-provider.service";
 import { UpdaterService } from "../../services/updater.service";
 
-// The tray menu: session entries and the pending update entry, with a fake Electron Menu/Tray/Dock and the real
+// The tray menu with a fake Electron Menu/Tray/Dock and the real
 // UpdaterService on a fake filesystem.
 
 class FakeTray {
@@ -37,7 +37,7 @@ const iamUser = (index: number, status = SessionStatus.inactive): any => ({
   profileId: "profile-1",
 });
 
-describe("TrayMenuComponent: sessions and updates", () => {
+describe("TrayMenuComponent", () => {
   let component: TrayMenuComponent;
   let sessions: any[];
   let started: string[];
@@ -48,6 +48,8 @@ describe("TrayMenuComponent: sessions and updates", () => {
   let http: HttpTestingController;
   let updater: UpdaterService;
   let modals: any[];
+  let opened: string[];
+  let appService: any;
 
   const labels = (): string[] => FakeTray.instances[FakeTray.instances.length - 1].menu.map((voice: any) => voice.label);
   const menu = (): any[] => FakeTray.instances[FakeTray.instances.length - 1].menu;
@@ -60,15 +62,19 @@ describe("TrayMenuComponent: sessions and updates", () => {
     stopped = [];
     badges = [];
     modals = [];
+    opened = [];
     os = OperatingSystem.mac;
     files = new Map([["/home/qa/.Leapp/.latest.json", "1.0.0"]]);
     (window as any).__dirname = "";
 
-    const appService = {
+    appService = {
       getMenu: () => ({ buildFromTemplate: (template: any[]) => template, setApplicationMenu: () => {} }),
       detectOs: () => os,
       getApp: () => ({ dock: { setBadge: (badge: string) => badges.push(badge) } }),
       about: () => {},
+      awsSsmPluginVersion: "1.2.0",
+      awsCliVersion: "2.0",
+      issueBody: "Leapp 0.26.2 on linux",
     };
     const native = {
       tray: FakeTray,
@@ -107,7 +113,7 @@ describe("TrayMenuComponent: sessions and updates", () => {
         provideHttpClientTesting(),
         { provide: AppService, useValue: appService },
         { provide: AppNativeService, useValue: native },
-        { provide: WindowService, useValue: { openExternalUrl: () => {}, getCurrentWindow: () => ({ show: () => {} }) } },
+        { provide: WindowService, useValue: { openExternalUrl: (url: string) => opened.push(url), getCurrentWindow: () => ({ show: () => {} }) } },
         { provide: MessageToasterService, useValue: { toast: () => {} } },
         { provide: AppProviderService, useValue: provider },
         { provide: BsModalService, useValue: { show: (c: any, config: any) => modals.push(config), getModalsCount: () => 0, hide: () => {} } },
@@ -184,5 +190,37 @@ describe("TrayMenuComponent: sessions and updates", () => {
 
     expect(labels()).toContain("Check for Updates...");
     expect(badges).toEqual([]);
+  });
+
+  it("the tray has no community entry", async () => {
+    await component.generateMenu();
+    expect(labels().filter((label) => label)).toEqual(["Show", "About", "Open Documentation", "Open Issue", "Quit"]);
+  });
+
+  it("Open Documentation still opens the documentation", async () => {
+    await component.generateMenu();
+    menu()
+      .find((voice) => voice.label === "Open Documentation")
+      .click();
+    expect(opened).toEqual(["https://docs.leapp.cloud/"]);
+  });
+
+  it("Open Issue opens the Noovolari/leapp issues with the bug label and the issue body", async () => {
+    await component.generateMenu();
+    menu()
+      .find((voice) => voice.label === "Open Issue")
+      .click();
+    expect(opened).toEqual([`https://github.com/Noovolari/leapp/issues/new?labels=bug&body=${encodeURIComponent("Leapp 0.26.2 on linux")}`]);
+  });
+
+  it("Open Issue is enabled and works without the AWS CLI and the plugin", async () => {
+    appService.awsCliVersion = undefined;
+    appService.awsSsmPluginVersion = undefined;
+    await component.generateMenu();
+    const voice = menu().find((entry) => entry.label === "Open Issue");
+    // Electron enables an entry unless "enabled" is given and false
+    expect("enabled" in voice ? !!voice.enabled : true).toBe(true);
+    voice.click();
+    expect(opened).toEqual([`https://github.com/Noovolari/leapp/issues/new?labels=bug&body=${encodeURIComponent("Leapp 0.26.2 on linux")}`]);
   });
 });

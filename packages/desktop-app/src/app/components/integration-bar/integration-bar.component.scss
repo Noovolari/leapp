@@ -167,7 +167,7 @@ img {
     padding: 0 6px 0 !important;
   }
   // a selected item is already inset by 10px: the hover rule's -10px content offset (global.scss)
-  // Would move its icon and name left
+  // would move its icon and name left
   .mat-mdc-list-base .mat-mdc-list-item.selected-integration:hover .mdc-list-item__content {
     margin-left: 0;
   }

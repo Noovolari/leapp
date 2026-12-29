@@ -108,19 +108,11 @@ export class TrayMenuComponent implements OnInit, OnDestroy {
         },
       },
       {
-        label: "Join Slack Community",
-        type: "normal",
-        click: () => {
-          this.windowService.openExternalUrl(constants.slackUrl);
-        },
-      },
-      {
         label: "Open Issue",
         type: "normal",
-        enabled: this.appService.awsSsmPluginVersion && this.appService.awsCliVersion && this.appService.issueBody,
         click: () => {
           this.windowService.openExternalUrl(
-            `https://github.com/noovolari/leapp/issues/new?labels=bug&body=${encodeURIComponent(this.appService.issueBody)}`
+            `https://github.com/Noovolari/leapp/issues/new?labels=bug&body=${encodeURIComponent(this.appService.issueBody)}`
           );
         },
       },

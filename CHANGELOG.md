@@ -2,6 +2,32 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.26.2](https://github.com/Noovolari/leapp/compare/v0.26.1...v0.26.2) (2026-12-29)
+
+As promised, here is a maintenance release: we brought Leapp's libraries up to date, closing a gap of several major versions, and addressed all the points listed below. In the first days of the new year, we will share our plans for the future of the project (spoiler alert: Leapp is here to stay!).
+
+This release comes with Leapp CLI 0.1.66 and Leapp Core 0.1.166.
+
+### Features
+* added a confirmation before every plugin install: Leapp shows the npm publisher, versions, repository and weekly downloads first
+* restored update notifications: they only notify, nothing is downloaded or installed automatically
+* removed the workspace menu and the "Not active" cloud status from the side bar, since Leapp now works only with the local workspace
+* removed "Join the community" from the notifications menu and the tray menu
+* removed the Noovolari closure notice
+* "Open an Issue" and "Request a Feature" are now always available: when the AWS CLI or the Session Manager plugin is missing, the text of the issue says so
+* `leapp version` and the About box now show the beSharp copyright and maintainer; scripts that parse the old copyright line need updating
+* updated Electron from 22 to 45 and Angular from 15 to 22 in desktop-app
+* updated oclif from 2 to 5 in cli; **the CLI now needs Node.js 22.13 or later** (previously 12)
+* updated TypeScript to version 6 in all packages
+
+### Bug Fixes
+* fixed in-app AWS SSO sign-in hanging after the request is approved
+* fixed missing system title bar on the Linux main window
+* fixed plugin downloads: packages that don't match the npm checksum, or whose name could reach outside the plugins folder, are now refused
+* fixed login windows and navigation security: SAML and SSO windows run sandboxed, and the main window can't navigate away from the app
+* fixed link and dialog handling: only `https:` and `mailto:` links are opened, and names coming from AWS are shown as plain text
+* fixed dependencies security issues (tar from 6 to 8, ws and others): no known advisories in what the app and the CLI ship
+
 ### [0.26.1](https://github.com/Noovolari/leapp/compare/v0.26.0...v0.26.1) (2024-06-05)
 
 ### Bug Fixes

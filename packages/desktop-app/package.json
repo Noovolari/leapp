@@ -4,8 +4,8 @@
   "leappFlavor": "dev",
   "private": true,
   "author": {
-    "name": "Noovolari",
-    "email": "info@noovolari.com"
+    "name": "beSharp",
+    "url": "https://www.besharp.it"
   },
   "description": "Leapp is a Cross-Platform Cloud access App, built on top of Electron.",
   "main": "electron/dist/electron/main.js",
@@ -40,6 +40,7 @@
       ]
     },
     "productName": "Leapp",
+    "copyright": "© 2026 beSharp spa",
     "icon": "src/assets/icons/icon.icns",
     "files": [
       "dist/assets/images/Leapp.icns",
@@ -88,6 +89,7 @@
           }
         }
       },
+      "maintainer": "beSharp <info@besharp.it>",
       "target": [
         "deb",
         "AppImage"
@@ -161,7 +163,7 @@
     "@smithy/protocol-http": "5.6.2",
     "@smithy/util-retry": "4.6.2",
     "assert": "2.0.0",
-    "axios": "1.21.0",
+    "axios": "1.22.0",
     "bindings": "^1.5.0",
     "bootstrap": "4.6.2",
     "class-transformer": "0.5.1",
@@ -203,11 +205,11 @@
     "stream-browserify": "3.0.0",
     "strip-ansi": "^6.0.1",
     "sudo-prompt": "9.2.1",
-    "tar": "7.5.22",
+    "tar": "8.1.10",
     "tslib": "2.9.1",
     "uuid": "11.1.1",
     "v8-compile-cache": "~2.3.0",
-    "ws": "8.22.1",
+    "ws": "8.23.4",
     "zone.js": "0.16.3"
   },
   "devDependencies": {
@@ -241,6 +243,9 @@
     "util": "^0.12.4"
   },
   "overrides": {
+    "electron-updater": {
+      "semver": "7.8.6"
+    },
     "ngx-toastr": {
       "@angular/core": "$@angular/core",
       "@angular/common": "$@angular/common"

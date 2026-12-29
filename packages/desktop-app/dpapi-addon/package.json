@@ -3,8 +3,8 @@
   "version": "0.1.2",
   "private": true,
   "author": {
-    "name": "Noovolari",
-    "email": "info@noovolari.com"
+    "name": "beSharp",
+    "url": "https://www.besharp.it"
   },
   "description": "Leapp dpapi addon.",
   "main": "dpapi-addon/Dpapi.js",

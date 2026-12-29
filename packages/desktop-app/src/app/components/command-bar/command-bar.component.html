@@ -99,20 +99,7 @@
             >&nbsp;<span>Getting started</span>
           </button>
 
-          <button class="notification-menu-item" mat-menu-item (click)="goToJoinTheCommunity()">
-            <img
-              class="icon-not-menu {{
-                optionsService.colorTheme === eConstants.darkTheme ||
-                (optionsService.colorTheme === eConstants.systemDefaultTheme && appService.isDarkMode())
-                  ? 'invert'
-                  : ''
-              }}"
-              src="assets/images/slack.svg"
-            />
-            &nbsp;<span>Join the community</span>
-          </button>
-
-          <button class="notification-menu-item" mat-menu-item (click)="openAnIssue()" [disabled]="!isIssueButtonEnabled">
+          <button class="notification-menu-item" mat-menu-item (click)="openAnIssue()">
             <img
               class="icon-not-menu {{
                 optionsService.colorTheme === eConstants.darkTheme ||
@@ -125,7 +112,7 @@
             &nbsp;<span>Open an Issue</span>
           </button>
 
-          <button class="notification-menu-item" mat-menu-item (click)="requestAFeature()" [disabled]="!isIssueButtonEnabled">
+          <button class="notification-menu-item" mat-menu-item (click)="requestAFeature()">
             <img
               class="icon-not-menu {{
                 optionsService.colorTheme === eConstants.darkTheme ||
@@ -141,12 +128,7 @@
           @if (notifications.length > 0) {
           <div class="divider"></div>
           } @for (notification of notifications; track notification) {
-          <button
-            class="notification-menu-item"
-            mat-menu-item
-            (click)="notification.uuid === 'noovolari-1000' ? openNoovolariModal(notification) : openInfoModal(notification)"
-            [disabled]="!isIssueButtonEnabled"
-          >
+          <button class="notification-menu-item" mat-menu-item (click)="openInfoModal(notification)">
             <img
               class="icon-not-menu {{
                 optionsService.colorTheme === eConstants.darkTheme ||

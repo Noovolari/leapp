@@ -59,7 +59,7 @@ const electronDouble = (): any => {
   };
 };
 
-describe("remote content: WindowService", () => {
+describe("WindowService", () => {
   beforeEach(() => (FakeBrowserWindow.created = []));
 
   it("windows for remote pages are created sandboxed, without Node and with context isolation", () => {
@@ -92,7 +92,7 @@ describe("remote content: WindowService", () => {
   }
 });
 
-describe("remote content: dialog messages", () => {
+describe("dialog messages", () => {
   it("deleting a named profile lists its sessions as text", async () => {
     const windowService = new RecordingWindowService();
     const harness = await configure(OptionsDialogComponent, {

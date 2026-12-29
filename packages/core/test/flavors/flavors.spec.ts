@@ -165,7 +165,7 @@ describe("build flavors", () => {
       try {
         await service.create({
           sessionId: "ls-150-iam-user",
-          sessionName: "flavor iam user",
+          sessionName: "iam user",
           region: "eu-west-1",
           profileId: core.repository.getDefaultProfileId(),
           accessKey: "AKIALS150EXAMPLE",

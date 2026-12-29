@@ -1,0 +1,8 @@
+# Direct dependencies of the docs build; docs/requirements.txt is generated from this file:
+# uv pip compile docs/requirements.in --generate-hashes --python-version 3.11 --exclude-newer <today - 14 days> -o docs/requirements.txt
+mkdocs-material
+mkdocs-video
+mkdocs-img2fig-plugin
+mkdocs-git-revision-date-plugin
+mkdocs-minify-plugin
+mike==1.1.2

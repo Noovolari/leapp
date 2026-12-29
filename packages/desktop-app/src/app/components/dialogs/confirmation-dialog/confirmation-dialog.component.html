@@ -6,5 +6,9 @@
   <br>
 
   <button (click)="confirm();" class="btn-control btn-right-margin">{{confirmText || 'Confirm'}}</button>
-  <a (click)="close();">{{cancelText || 'Cancel'}}</a>
+  @if (defaultCancel) {
+    <button #cancelButton (click)="close();" class="btn-control btn-cancel" type="button">{{cancelText || 'Cancel'}}</button>
+  } @else {
+    <a (click)="close();">{{cancelText || 'Cancel'}}</a>
+  }
 </div>

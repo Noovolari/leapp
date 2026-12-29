@@ -5,25 +5,11 @@ on:
     branches:
       - master
 
+# Secrets are passed only to the steps that use them (signing, notarisation, CloudFront),
+# never as workflow-level env, so they do not reach the other jobs and actions.
 env:
-  CERTIFICATE_APPLICATION_OSX_P12: ${{ secrets.CERTIFICATE_APPLICATION_OSX_P12 }}
-  CERTIFICATE_OSX_P12: ${{ secrets.CERTIFICATE_OSX_P12 }}
-  DECODE_PASSWORD: ${{ secrets.DECODE_PASSWORD }}
-  DISTRIBUTION_ID: ${{ secrets.DISTRIBUTION_ID }}
-  GH_TOKEN: ${{ secrets.GH_TOKEN }}
-  KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
   S3_BUCKET: s3://noovolari-leapp-website-distribution
-  WIN_CERTIFICATE: ${{ secrets.WIN_CERTIFICATE }}
-  WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
-  ESIGNER_WIN_USERNAME: ${{ secrets.ESIGNER_WIN_USERNAME }}
-  ESIGNER_WIN_PASSWORD: ${{ secrets.ESIGNER_WIN_PASSWORD }}
-  ESIGNER_WIN_CREDENTIAL_ID: ${{ secrets.ESIGNER_WIN_CREDENTIAL_ID }}
-  ESIGNER_WIN_TOTP: ${{ secrets.ESIGNER_WIN_TOTP }}
-  ESIGNER_WIN_CLIENT_ID: ${{ secrets.ESIGNER_WIN_CLIENT_ID }}
   TEAM_REPOSITORY: '' # ${{ secrets.TEAM_REPOSITORY }}
-  APPLE_ID: ${{ secrets.APPLE_ID }}
-  APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-  APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
 
 jobs:
   tag-validation:
@@ -34,7 +20,7 @@ jobs:
     runs-on: macos-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
         with:
           ref: master
 
@@ -46,10 +32,10 @@ jobs:
           TAG_WITHOUT_V=${TAG:1}
           REGEX="^v[0-9]+\.[0-9]+.[0-9]+"
           if [[ $TAG =~ $REGEX ]]; then IS_VALID_TAG=1; else IS_VALID_TAG=0; fi;
-          echo "::set-output name=VALID_TAG::$IS_VALID_TAG"
-          echo "::set-output name=TAG_VERSION::$TAG"
-          echo "::set-output name=TAG_VERSION::$TAG"
-          echo "::set-output name=TAG_VERSION_WITHOUT_V::$TAG_WITHOUT_V"
+          echo "VALID_TAG=$IS_VALID_TAG" >> "$GITHUB_OUTPUT"
+          echo "TAG_VERSION=$TAG" >> "$GITHUB_OUTPUT"
+          echo "TAG_VERSION=$TAG" >> "$GITHUB_OUTPUT"
+          echo "TAG_VERSION_WITHOUT_V=$TAG_WITHOUT_V" >> "$GITHUB_OUTPUT"
 
       - name: If valid tag set
         if: steps.validator.outputs.VALID_TAG == 1
@@ -65,6 +51,13 @@ jobs:
     runs-on: windows-2022
     needs: [ tag-validation ]
     if: needs.tag-validation.outputs.validator == 1
+    # Windows is signed with Azure Artifact Signing. Only jobs in this environment can
+    # sign: the Azure federated credential trusts
+    # repo:Noovolari/leapp:environment:windows-signing (GitHub OIDC, no client secret).
+    environment: windows-signing
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - name: Prepare GIT
         shell: bash
@@ -72,18 +65,26 @@ jobs:
           git config --global core.autocrlf false
           git config --global core.eol lf
 
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
         if: ${{ env.TEAM_REPOSITORY != '' }}
         with:
           repository: ${{ env.TEAM_REPOSITORY }}
           ref: main
-          token: ${{ secrets.GH_TOKEN }}
           path: leapp-team
-      - uses: actions/setup-python@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: packages/desktop-app/.nvmrc
+      - name: Build Leapp Core
+        shell: bash
+        run: |
+          cd packages/core
+          npm ci
+          npm run build
       - name: Inject Team Feature
         if: ${{ env.TEAM_REPOSITORY != '' }}
         run: |
@@ -99,12 +100,73 @@ jobs:
           npm run test
           npm run enable-team-features-prod
 
+      - name: Configure Azure Artifact Signing
+        shell: bash
+        env:
+          AZURE_SIGNING_ENDPOINT: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          AZURE_SIGNING_ACCOUNT: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          AZURE_SIGNING_PROFILE: ${{ vars.AZURE_SIGNING_PROFILE }}
+        run: |
+          : "${AZURE_SIGNING_ENDPOINT:?missing in the windows-signing environment}"
+          : "${AZURE_SIGNING_ACCOUNT:?missing in the windows-signing environment}"
+          : "${AZURE_SIGNING_PROFILE:?missing in the windows-signing environment}"
+          cd packages/desktop-app
+          npm pkg set \
+            "build.win.azureSignOptions.publisherName=BESHARP SPA" \
+            "build.win.azureSignOptions.endpoint=$AZURE_SIGNING_ENDPOINT" \
+            "build.win.azureSignOptions.codeSigningAccountName=$AZURE_SIGNING_ACCOUNT" \
+            "build.win.azureSignOptions.certificateProfileName=$AZURE_SIGNING_PROFILE" \
+            "build.win.azureSignOptions.fileDigest=SHA256" \
+            "build.win.azureSignOptions.timestampDigest=SHA256" \
+            "build.win.azureSignOptions.timestampRfc3161=http://timestamp.acs.microsoft.com"
+
+      - name: Sign in to Azure (GitHub OIDC)
+        uses: azure/login@514eba5804f0f7e4d1ff10eb33856fe14bc5f3f2 # v2.3.2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      # Fetched while the GitHub OIDC assertion is fresh; the Azure CLI serves it from
+      # its cache when electron-builder signs through Invoke-TrustedSigning.
+      - name: Get the code signing token
+        shell: bash
+        run: az account get-access-token --resource https://codesigning.azure.net --output none
+
       - name: Build Win desktop app
         shell: bash
         run: |
           cd packages/desktop-app
           npm install
           npm run release-win
+
+      # Same check as the dry run: an unsigned build stops here, before anything is uploaded.
+      - name: Verify the Windows signatures
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $release = Join-Path $PWD 'packages/desktop-app/release'
+          $setup = Get-ChildItem $release -Filter 'Leapp Setup *.exe' | Select-Object -First 1
+          if (-not $setup) { throw 'Leapp Setup *.exe not found' }
+          # The uninstaller is checked as it ships: install silently, then read it.
+          Start-Process -FilePath $setup.FullName -ArgumentList '/S' -Wait
+          $uninstaller = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'Uninstall Leapp.exe' | Select-Object -First 1
+          if (-not $uninstaller) { throw 'Uninstall Leapp.exe not found after a silent install' }
+          $files = @($setup.FullName, (Join-Path $release 'win-unpacked/Leapp.exe'), $uninstaller.FullName)
+          $bad = 0
+          foreach ($file in $files) {
+            $sig = Get-AuthenticodeSignature -FilePath $file
+            $subject = if ($sig.SignerCertificate) { $sig.SignerCertificate.Subject } else { 'no signer' }
+            $timestamped = [bool]$sig.TimeStamperCertificate
+            Write-Host "$(Split-Path $file -Leaf): $($sig.Status) | $subject | timestamped: $timestamped"
+            if ($sig.Status -ne 'Valid' -or $subject -notmatch '(^|,\s*)CN=BESHARP SPA(,|$)' -or -not $timestamped) { $bad++ }
+          }
+          if ($bad) { throw "$bad file(s) not signed by CN=BESHARP SPA" }
+
+      - name: Package Win desktop app
+        shell: bash
+        run: |
+          cd packages/desktop-app
           rm -Rf ./release/win-unpacked
           rm -Rf ./release/.cache
           rm -Rf ./release/builder-debug.yml
@@ -122,20 +184,50 @@ jobs:
           name: Leapp-windows-release.zip
           path: packages/desktop-app/release/Leapp-windows-release.zip
 
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: eu-west-1
+
+      # latest.yml names the setup with dashes, electron-builder writes it with spaces: publish both names.
+      - name: Release draft to S3
+        shell: bash
+        run: |
+          cd packages/desktop-app
+          TAG_VERSION=${{ needs.tag-validation.outputs.tag-version }}
+          TAG_VERSION=${TAG_VERSION:1}
+          rm "./release/Leapp-windows-release.zip"
+          cp "./release/Leapp Setup ${TAG_VERSION}.exe" "./release/Leapp-Setup-${TAG_VERSION}.exe"
+          cp "./release/Leapp Setup ${TAG_VERSION}.exe.blockmap" "./release/Leapp-Setup-${TAG_VERSION}.exe.blockmap"
+          aws s3 cp ./release/ "${{ env.S3_BUCKET }}/${TAG_VERSION}/" --recursive
+
   build-linux:
     runs-on: ubuntu-latest
     needs: [ tag-validation ]
     if: needs.tag-validation.outputs.validator == 1
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
         if: ${{ env.TEAM_REPOSITORY != '' }}
         with:
           repository: ${{ env.TEAM_REPOSITORY }}
           ref: main
-          token: ${{ secrets.GH_TOKEN }}
           path: leapp-team
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: packages/desktop-app/.nvmrc
+      - name: Install libsecret (keytar needs it on Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libsecret-1-dev
+      - name: Build Leapp Core
+        shell: bash
+        run: |
+          cd packages/core
+          npm ci
+          npm run build
       - name: Inject Team Feature
         if: ${{ env.TEAM_REPOSITORY != '' }}
         run: |
@@ -167,7 +259,7 @@ jobs:
           zip "./release/Leapp-appImage.zip" "./release/Leapp-${TAG_VERSION}.AppImage"
 
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v1
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
@@ -186,18 +278,26 @@ jobs:
     needs: [ tag-validation ]
     if: needs.tag-validation.outputs.validator == 1
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
         if: ${{ env.TEAM_REPOSITORY != '' }}
         with:
           repository: ${{ env.TEAM_REPOSITORY }}
           ref: main
-          token: ${{ secrets.GH_TOKEN }}
           path: leapp-team
-      - uses: actions/setup-python@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: packages/desktop-app/.nvmrc
+      - name: Build Leapp Core
+        shell: bash
+        run: |
+          cd packages/core
+          npm ci
+          npm run build
       - name: Inject Team Feature
         if: ${{ env.TEAM_REPOSITORY != '' }}
         run: |
@@ -213,40 +313,54 @@ jobs:
           npm run test
           npm run enable-team-features-prod
 
-      - name: Build macOS x64 desktop app
-        uses: nick-fields/retry@v2
+      - name: Import the macOS signing certificates
         env:
-          APPLE_NOTARISATION_PASSWORD: ${{ secrets.APPLE_NOTARISATION_PASSWORD }}
+          CERTIFICATE_OSX_P12: ${{ secrets.CERTIFICATE_OSX_P12 }}
+          CERTIFICATE_APPLICATION_OSX_P12: ${{ secrets.CERTIFICATE_APPLICATION_OSX_P12 }}
+          DECODE_PASSWORD: ${{ secrets.DECODE_PASSWORD }}
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+        run: |
+          KEY_CHAIN=build.keychain
+          echo "$CERTIFICATE_OSX_P12" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          echo "$CERTIFICATE_APPLICATION_OSX_P12" | base64 --decode > "$RUNNER_TEMP/certificate-application.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEY_CHAIN"
+          # Without this the keychain locks after 5 minutes, in the middle of a build.
+          security set-keychain-settings -lut 21600 "$KEY_CHAIN"
+          security list-keychains -s login.keychain "$KEY_CHAIN"
+          security default-keychain -s "$KEY_CHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEY_CHAIN"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$KEY_CHAIN" -P "$DECODE_PASSWORD" -T /usr/bin/codesign
+          security import "$RUNNER_TEMP/certificate-application.p12" -k "$KEY_CHAIN" -P "$DECODE_PASSWORD" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP"/*.p12
+          security set-key-partition-list -S apple-tool:,apple:,codesign:, -s -k "$KEYCHAIN_PASSWORD" "$KEY_CHAIN" > /dev/null
+          security find-identity -v -p codesigning "$KEY_CHAIN"
+
+      - name: Build macOS x64 desktop app
+        uses: nick-fields/retry@ce71cc2ab81d554ebbe88c79ab5975992d79ba08 # v3.0.2
+        env:
+          # notarisation by electron-builder
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         with:
           timeout_minutes: 20
           max_attempts: 5
           command: |
             cd packages/desktop-app
-            KEY_CHAIN=build.keychain
-            CERTIFICATE_P12=certificate.p12
-            CERTIFICATE_APPLICATION_P12=certificate-application.p12
-            echo "Recreate the certificate from the secure environment variable"
-            echo "security create-keychain"
-            echo "${{ env.CERTIFICATE_OSX_P12 }}" | base64 --decode > $CERTIFICATE_P12
-            echo "${{ env.CERTIFICATE_APPLICATION_OSX_P12 }}" | base64 --decode > $CERTIFICATE_APPLICATION_P12
-            security create-keychain -p ${{ env.KEYCHAIN_PASSWORD }} $KEY_CHAIN
-            echo "security list-keychains"
-            security list-keychains -s login.keychain build.keychain
-            echo "security default-keychain"
-            security default-keychain -s $KEY_CHAIN
-            echo "security unlock-keychain"
-            security unlock-keychain -p ${{ env.KEYCHAIN_PASSWORD }} $KEY_CHAIN
-            echo "security import"
-            security import $CERTIFICATE_P12 -k $KEY_CHAIN -P '${{ env.DECODE_PASSWORD }}' -T /usr/bin/codesign;
-            security import $CERTIFICATE_APPLICATION_P12 -k $KEY_CHAIN -P '${{ env.DECODE_PASSWORD }}' -T /usr/bin/codesign;
-            echo "security find-identity"
-            security find-identity -v
-            echo "security set-key-partition-list"
-            security set-key-partition-list -S apple-tool:,apple:,codesign:, -s -k ${{ env.KEYCHAIN_PASSWORD }} $KEY_CHAIN
-            rm -fr *.p12
             npm install
             npm run set-target-x64
             npm run release-mac
+
+      # Same check as the dry run: an unsigned or unnotarised build stops here, before anything is uploaded.
+      - name: Verify the macOS signature and notarization
+        run: |
+          cd packages/desktop-app/release
+          APP=$(find . -maxdepth 2 -name 'Leapp.app' -type d | head -n 1)
+          test -n "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          xcrun stapler validate "$APP"
+          spctl --assess --type execute --verbose=2 "$APP"
+          lipo -archs "$APP/Contents/MacOS/Leapp" | grep -qw x86_64
 
       - name: Clean build
         run: |
@@ -258,13 +372,11 @@ jobs:
           rm -Rf ./release/builder-effective-config.yaml
           TAG_VERSION=${{ needs.tag-validation.outputs.tag-version }}
           TAG_VERSION=${TAG_VERSION:1}
-          rm "./release/Leapp-${TAG_VERSION}-mac.zip"
-          rm "./release/Leapp-${TAG_VERSION}-mac.zip.blockmap"
-          zip "./release/Leapp-${TAG_VERSION}-mac.zip" "./release/Leapp-${TAG_VERSION}.dmg"
+          # Leapp-X-mac.zip stays as electron-builder wrote it: latest-mac.yml declares its hash.
           zip "./release/Leapp-mac.zip" "./release/Leapp-${TAG_VERSION}.dmg"
 
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v1
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
@@ -283,18 +395,26 @@ jobs:
     needs: [ tag-validation, build-macos-x64 ]
     if: needs.tag-validation.outputs.validator == 1
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
         if: ${{ env.TEAM_REPOSITORY != '' }}
         with:
           repository: ${{ env.TEAM_REPOSITORY }}
           ref: main
-          token: ${{ secrets.GH_TOKEN }}
           path: leapp-team
-      - uses: actions/setup-python@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: packages/desktop-app/.nvmrc
+      - name: Build Leapp Core
+        shell: bash
+        run: |
+          cd packages/core
+          npm ci
+          npm run build
       - name: Inject Team Feature
         if: ${{ env.TEAM_REPOSITORY != '' }}
         run: |
@@ -310,40 +430,54 @@ jobs:
           npm run test
           npm run enable-team-features-prod
 
-      - name: Build macOS arm64 desktop app
-        uses: nick-fields/retry@v2
+      - name: Import the macOS signing certificates
         env:
-          APPLE_NOTARISATION_PASSWORD: ${{ secrets.APPLE_NOTARISATION_PASSWORD }}
+          CERTIFICATE_OSX_P12: ${{ secrets.CERTIFICATE_OSX_P12 }}
+          CERTIFICATE_APPLICATION_OSX_P12: ${{ secrets.CERTIFICATE_APPLICATION_OSX_P12 }}
+          DECODE_PASSWORD: ${{ secrets.DECODE_PASSWORD }}
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+        run: |
+          KEY_CHAIN=build.keychain
+          echo "$CERTIFICATE_OSX_P12" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          echo "$CERTIFICATE_APPLICATION_OSX_P12" | base64 --decode > "$RUNNER_TEMP/certificate-application.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEY_CHAIN"
+          # Without this the keychain locks after 5 minutes, in the middle of a build.
+          security set-keychain-settings -lut 21600 "$KEY_CHAIN"
+          security list-keychains -s login.keychain "$KEY_CHAIN"
+          security default-keychain -s "$KEY_CHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEY_CHAIN"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$KEY_CHAIN" -P "$DECODE_PASSWORD" -T /usr/bin/codesign
+          security import "$RUNNER_TEMP/certificate-application.p12" -k "$KEY_CHAIN" -P "$DECODE_PASSWORD" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP"/*.p12
+          security set-key-partition-list -S apple-tool:,apple:,codesign:, -s -k "$KEYCHAIN_PASSWORD" "$KEY_CHAIN" > /dev/null
+          security find-identity -v -p codesigning "$KEY_CHAIN"
+
+      - name: Build macOS arm64 desktop app
+        uses: nick-fields/retry@ce71cc2ab81d554ebbe88c79ab5975992d79ba08 # v3.0.2
+        env:
+          # notarisation by electron-builder
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         with:
           timeout_minutes: 20
           max_attempts: 5
           command: |
             cd packages/desktop-app
-            KEY_CHAIN=build.keychain
-            CERTIFICATE_P12=certificate.p12
-            CERTIFICATE_APPLICATION_P12=certificate-application.p12
-            echo "Recreate the certificate from the secure environment variable"
-            echo "security create-keychain"
-            echo "${{ env.CERTIFICATE_OSX_P12 }}" | base64 --decode > $CERTIFICATE_P12
-            echo "${{ env.CERTIFICATE_APPLICATION_OSX_P12 }}" | base64 --decode > $CERTIFICATE_APPLICATION_P12
-            security create-keychain -p ${{ env.KEYCHAIN_PASSWORD }} $KEY_CHAIN
-            echo "security list-keychains"
-            security list-keychains -s login.keychain build.keychain
-            echo "security default-keychain"
-            security default-keychain -s $KEY_CHAIN
-            echo "security unlock-keychain"
-            security unlock-keychain -p ${{ env.KEYCHAIN_PASSWORD }} $KEY_CHAIN
-            echo "security import"
-            security import $CERTIFICATE_P12 -k $KEY_CHAIN -P '${{ env.DECODE_PASSWORD }}' -T /usr/bin/codesign;
-            security import $CERTIFICATE_APPLICATION_P12 -k $KEY_CHAIN -P '${{ env.DECODE_PASSWORD }}' -T /usr/bin/codesign;
-            echo "security find-identity"
-            security find-identity -v
-            echo "security set-key-partition-list"
-            security set-key-partition-list -S apple-tool:,apple:,codesign:, -s -k ${{ env.KEYCHAIN_PASSWORD }} $KEY_CHAIN
-            rm -fr *.p12
             npm install
             npm run set-target-arm64
             npm run release-mac
+
+      # Same check as the dry run: an unsigned or unnotarised build stops here, before anything is uploaded.
+      - name: Verify the macOS signature and notarization
+        run: |
+          cd packages/desktop-app/release
+          APP=$(find . -maxdepth 2 -name 'Leapp.app' -type d | head -n 1)
+          test -n "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          xcrun stapler validate "$APP"
+          spctl --assess --type execute --verbose=2 "$APP"
+          lipo -archs "$APP/Contents/MacOS/Leapp" | grep -qw arm64
 
       - name: Clean build
         run: |
@@ -356,13 +490,14 @@ jobs:
           rm -Rf ./release/mac-arm64
           TAG_VERSION=${{ needs.tag-validation.outputs.tag-version }}
           TAG_VERSION=${TAG_VERSION:1}
-          rm "./release/Leapp-${TAG_VERSION}-arm64-mac.zip"
-          rm "./release/Leapp-${TAG_VERSION}-arm64-mac.zip.blockmap"
+          # Leapp-X-arm64-mac.zip stays: latest-mac.yml names it. Both macOS jobs write latest-mac.yml in the same
+          # S3 folder, so this one is renamed and check-update-files merges the two.
+          mv ./release/latest-mac.yml ./release/latest-mac-arm64.yml
           zip "./release/Leapp-${TAG_VERSION}-mac-arm64.zip" "./release/Leapp-${TAG_VERSION}-arm64.dmg"
           zip "./release/Leapp-arm-mac.zip" "./release/Leapp-${TAG_VERSION}-arm64.dmg"
 
       - name: Configure AWS Credentials
-        uses: aws-actions/configure-aws-credentials@v1
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
@@ -376,15 +511,44 @@ jobs:
           aws s3 cp ./release/ "${{ env.S3_BUCKET }}/${TAG_VERSION}/" --recursive
 
 
+  # Before the prod approval: wrong or missing files stop the release while latest/ is still untouched.
+  check-update-files:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    needs: [ tag-validation, build-linux, build-win, build-macos-arm, build-macos-x64 ]
+    if: needs.tag-validation.outputs.validator == 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: eu-west-1
+
+      - name: Check the update files
+        run: |
+          TAG_VERSION=${{ needs.tag-validation.outputs.tag-version }}
+          TAG_VERSION=${TAG_VERSION:1}
+          DRAFT="${{ env.S3_BUCKET }}/${TAG_VERSION}"
+          aws s3 cp "$DRAFT/" ./draft/ --recursive --only-show-errors
+          node .github/scripts/check-update-files.mjs ./draft "$TAG_VERSION"
+          aws s3 cp ./draft/latest-mac.yml "$DRAFT/latest-mac.yml"
+          aws s3 rm "$DRAFT/latest-mac-arm64.yml"
+
   publish-draft:
     runs-on: ubuntu-latest
     environment: prod
-    needs: [ tag-validation, build-linux, build-win, build-macos-arm, build-macos-x64 ]
+    needs: [ tag-validation, check-update-files ]
     if: needs.tag-validation.outputs.validator == 1
     steps:
 
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v1
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
@@ -394,6 +558,14 @@ jobs:
         run: |
           TAG_VERSION=${{ needs.tag-validation.outputs.tag-version }}
           TAG_VERSION=${TAG_VERSION:1}
+          # Keep what latest/ served before this release, once per release (a re-run must not overwrite it):
+          # rollback = copy it back to latest/ and invalidate CloudFront.
+          BACKUP="${{ env.S3_BUCKET }}/backup/latest-before-${TAG_VERSION}/"
+          if aws s3 ls "$BACKUP" >/dev/null 2>&1; then
+            echo "Backup $BACKUP already exists, kept as is"
+          else
+            aws s3 sync "${{ env.S3_BUCKET }}/latest/" "$BACKUP"
+          fi
           aws s3 rm "${{ env.S3_BUCKET }}/latest" --recursive
           aws s3 cp "${{ env.S3_BUCKET }}/${TAG_VERSION}/" "${{ env.S3_BUCKET }}/latest" --recursive
 
@@ -402,13 +574,13 @@ jobs:
   publish-changelog:
     runs-on: ubuntu-latest
     environment: prod
-    needs: [ publish-draft ]
+    needs: [ tag-validation, publish-draft ]
     if: needs.tag-validation.outputs.validator == 1
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
       - name: Configure AWS Credentials
-        uses: aws-actions/configure-aws-credentials@v1
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
@@ -423,35 +595,39 @@ jobs:
   invalidate-distribution:
     runs-on: ubuntu-latest
     environment: prod
-    needs: [ publish-changelog ]
+    needs: [ tag-validation, publish-changelog ]
     if: needs.tag-validation.outputs.validator == 1
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
       - name: Configure AWS Credentials
-        uses: aws-actions/configure-aws-credentials@v1
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: eu-west-1
 
       - name: Invalidate distribution
+        env:
+          DISTRIBUTION_ID: ${{ secrets.DISTRIBUTION_ID }}
         run: |
-          aws cloudfront create-invalidation --distribution-id ${{ env.DISTRIBUTION_ID }} --paths "/*"
+          aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION_ID" --paths "/*"
 
 
   publish-github-release:
     runs-on: ubuntu-latest
     environment: prod
+    permissions:
+      contents: write
     needs: [ invalidate-distribution, tag-validation ]
     if: needs.tag-validation.outputs.validator == 1
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
       - name: Create GitHub Release
-        uses: ncipollo/release-action@v1
+        uses: ncipollo/release-action@339a81892b84b4eeb0f6e744e4574d79d0d9b8dd # v1.21.0
         with:
-          token: ${{ secrets.GH_TOKEN }}
+          token: ${{ secrets.GITHUB_TOKEN }}
           body: "Full changelog & Downloads ⇒ https://www.leapp.cloud/releases"
           tag: ${{ needs.tag-validation.outputs.tag-version }}
 

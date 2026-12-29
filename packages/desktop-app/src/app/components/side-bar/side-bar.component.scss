@@ -1,59 +1,19 @@
 @import "../../../assets/scss/global";
 @import "../../../assets/scss/mixins/palette";
 
-.sidebar-flex div button {
-  position: absolute;
-  bottom: 49px;
-  left: 8px;
-  background: none;
-  border: none;
-  color: #171717;
-  font-size: 14px !important;
-  font-weight: 500 !important;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol" !important;
-  &:hover {
-    opacity: 0.7;
-  }
-  i {
-    color: #171717;
-  }
-}
-
 ::ng-deep {
-  .mat-list.mat-list-base {
+  .mat-mdc-list.mat-mdc-list-base {
     user-select: none;
-
-    .mat-list-item.workspace-menu {
-      height: 55px !important;
-    }
-  }
-
-  .mat-menu-content {
-    .mat-menu-item.workspace-select-item {
-      display: flex;
-      height: 50px !important;
-      padding: 0 10px;
-      margin-bottom: 5px;
-      margin-left: 5px;
-      margin-top: 5px;
-      align-items: center;
-    }
   }
 
   .mat-line {
     font-size: 15px;
 
     &:hover {
-      &:not(.workspace-menu-line) {
-        all: unset !important;
-      }
-
-      transition: all 0.2s ease;
-      opacity: 0.7;
+      all: unset !important;
     }
   }
-
-  .mat-list-item-content {
+  .mdc-list-item__content {
     cursor: pointer;
     margin-top: 2px;
     margin-bottom: 2px;
@@ -62,7 +22,7 @@
       font-size: 20px;
     }
 
-    i:not(.moon-Home) {
+    i {
       margin-right: 8px;
       position: relative;
       top: -1px;
@@ -80,8 +40,7 @@
   .moon-Row {
     top: -2px !important;
   }
-
-  .mat-list-item-content:hover i.moon-Close {
+  .mdc-list-item__content:hover i.moon-Close {
     display: inline-block !important;
     color: $text-color;
     font-size: 18px;
@@ -97,7 +56,7 @@
 }
 
 ::ng-deep {
-  .mat-list-text div span:not(.workspace-name-initial) {
+  .mdc-list-item__primary-text div span {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -121,8 +80,8 @@
     font-size: 14px !important;
     font-weight: 500 !important;
   }
-
-  .selected-segment .mat-list-item-content .mat-list-text {
+  // offsets the item's 10px inset; on MDC the text element would wrap, so the content box moves
+  .selected-segment .mdc-list-item__content {
     margin-left: -10px;
   }
 }
@@ -148,11 +107,10 @@ div.space-between-mat-lists {
     margin-top: -4px;
   }
 
-  .mat-list-item.selected-segment:hover {
+  .mat-mdc-list-item.selected-segment:hover {
     background-color: $silver-25 !important;
   }
-
-  .mat-list-item.selected-segment:hover .mat-list-item-content .mat-list-text .mat-line {
+  .mat-mdc-list-item.selected-segment:hover .mdc-list-item__content .mdc-list-item__primary-text .mat-line {
     transition: unset;
     opacity: 1;
   }
@@ -170,97 +128,17 @@ i.moon-Caret-down {
 ::ng-deep {
   .mat-expansion-panel-header:not([aria-disabled=true]) {
     width: 250px;
+
+    // MDC clips the header content 24px before the edge, cutting the caret's right arm
+    .mat-content {
+      overflow: visible;
+    }
   }
 
-  .mat-expanded .mat-content mat-panel-title .mat-subheader i.moon-Caret-down {
+  .mat-expanded .mat-content mat-panel-title .mat-mdc-subheader i.moon-Caret-down {
     display: inline-block;
     transform: rotate(180deg);
     transition: all 0.3s ease;
-  }
-}
-
-.mat-list-base .mat-list-item .workspace-menu:hover {
-  background: #f9f9f9;
-  border-radius: 6px;
-  margin-left: 10px !important;
-  width: initial !important;
-  margin-right: 12px;
-  padding: 0;
-}
-
-.workspace-menu, .workspace-select-item {
-  .workspace-name {
-    padding-left: 10px;
-    margin-top: auto;
-    margin-bottom: auto;
-    flex-grow: 1;
-    font-size: 15px;
-  }
-
-  .workspace-name-container {
-    display: flex;
-    flex-direction: column;
-    flex-grow: 1;
-
-    span {
-      white-space: nowrap;
-      text-overflow: ellipsis;
-      overflow: hidden;
-      width: 180px;
-    }
-
-    span:nth-child(1) {
-      font-size: 15px;
-      line-height: initial;
-      padding-left: 10px;
-    }
-
-    span:nth-child(2) {
-      font-size: 12px;
-      color: $table-text;
-      line-height: initial;
-      padding-left: 10px;
-      padding-top: 2px;
-    }
-  }
-
-  .workspace-menu-line {
-    display: flex;
-  }
-
-  & .moon-Caret-down {
-    margin: auto;
-    position: initial;
-  }
-
-  .workspace-icon-container {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    position: relative;
-    width: 40px;
-    height: 40px;
-    border: solid $silver-50 1px;
-    border-radius: 5px;
-
-    &.local {
-      background-color: $local-workspace-blu;
-    }
-
-    &.remote {
-      background-color: $remote-workspace-purple;
-
-      span {
-        color: $white-text-color;
-        font-size: 16px;
-      }
-    }
-
-    i {
-      position: relative;
-      top: 0;
-      color: $white-text-color;
-    }
   }
 }
 
@@ -273,15 +151,8 @@ i.moon-Caret-down {
 }
 
 ::ng-deep {
-  .mat-list .workspace-menu {
-    .mat-list-item-content {
-      padding-left: 10px !important;
-      padding-bottom: 15px !important;
-    }
-  }
-
-  .mat-menu-panel .mat-menu-content {
-    .mat-menu-item {
+  .mat-mdc-menu-panel .mat-mdc-menu-content {
+    .mat-mdc-menu-item {
       img {
         width: 20px;
         margin-right: 7px;
@@ -291,11 +162,8 @@ i.moon-Caret-down {
   }
 }
 
-.mat-list-base .mat-list-item.workspace-menu:hover {
-  background: none !important;
-  width: unset !important;
-}
-
-app-sync-pro-widget {
-  width: 100%;
+// MDC renders the "Saved segments" header 10px lower than the legacy one; the expansion header clips
+// its content, so close the gap above the accordion instead of moving the text
+app-integration-bar + div.space-between-mat-lists {
+  height: 3px;
 }

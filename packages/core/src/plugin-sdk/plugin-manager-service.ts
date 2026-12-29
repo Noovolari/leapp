@@ -9,6 +9,7 @@ import { Session } from "../models/session";
 import { SessionFactory } from "../services/session-factory";
 import { PluginEnvironment } from "./plugin-environment";
 import { AwsCredentialsPlugin } from "./aws-credentials-plugin";
+import { PluginInstallCandidate, PluginInstallSource } from "./plugin-install-candidate";
 
 export class PluginContainer {
   public pluginInstances: IPlugin[];
@@ -23,6 +24,8 @@ export class PluginManagerService {
   private _requireModule;
   private _hashElement;
   private _pluginDir = "plugins";
+  private _refusedLinks = new Set<string>();
+  private _installRequestPending = false;
 
   constructor(
     public pluginEnvironment: PluginEnvironment,
@@ -35,6 +38,14 @@ export class PluginManagerService {
     this._pluginContainers = [];
     this._requireModule = nativeService.requireModule;
     this._hashElement = nativeService.hashElement.hashElement;
+  }
+
+  private static hostOf(url: string): string {
+    try {
+      return new URL(url).host;
+    } catch (_) {
+      return String(url);
+    }
   }
 
   private static base64Decoding(input): Buffer {
@@ -50,8 +61,8 @@ export class PluginManagerService {
   }
 
   verifyAndGeneratePluginFolderIfMissing(): void {
-    if (!this.nativeService.fs.existsSync(this.nativeService.os.homedir() + "/.Leapp/" + this._pluginDir)) {
-      this.nativeService.fs.mkdirSync(this.nativeService.os.homedir() + "/.Leapp/" + this._pluginDir);
+    if (!this.nativeService.fs.existsSync(this.nativeService.os.homedir() + "/" + constants.leappDir + "/" + this._pluginDir)) {
+      this.nativeService.fs.mkdirSync(this.nativeService.os.homedir() + "/" + constants.leappDir + "/" + this._pluginDir);
     }
   }
 
@@ -62,9 +73,9 @@ export class PluginManagerService {
       files: { exclude: ["signature", ".DS_Store", "package-lock.json"] },
     };
 
-    const pluginDirContent = this.nativeService.fs.readdirSync(this.nativeService.os.homedir() + "/.Leapp/" + this._pluginDir);
+    const pluginDirContent = this.nativeService.fs.readdirSync(this.nativeService.os.homedir() + "/" + constants.leappDir + "/" + this._pluginDir);
     for (const pluginName of pluginDirContent) {
-      const pluginFilePath = this.nativeService.os.homedir() + "/.Leapp/" + this._pluginDir + "/" + pluginName;
+      const pluginFilePath = this.nativeService.os.homedir() + "/" + constants.leappDir + "/" + this._pluginDir + "/" + pluginName;
       const isDir = this.nativeService.fs.existsSync(pluginFilePath) && this.nativeService.fs.lstatSync(pluginFilePath).isDirectory();
       if (isDir) {
         // VALIDATION PROCESS
@@ -154,23 +165,97 @@ export class PluginManagerService {
     return arrayToReturn;
   }
 
-  async installPlugin(url: string): Promise<void> {
-    const packageName = url.replace("leapp://", "");
-    const pluginsDir = this.nativeService.os.homedir() + "/.Leapp/plugins";
+  parsePluginLink(input: string): string {
+    let packageName = input;
+    for (const scheme of [constants.urlScheme, "leapp"]) {
+      if (packageName.startsWith(`${scheme}://`)) {
+        packageName = packageName.substring(scheme.length + 3);
+        break;
+      }
+    }
+    if (packageName.endsWith("/")) {
+      packageName = packageName.substring(0, packageName.length - 1);
+    }
+    if (packageName.length > 214 || !/^(?:@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/.test(packageName)) {
+      throw new LoggedException(`${packageName} is not a valid npm package name`, this, LogLevel.error, true);
+    }
+    return packageName;
+  }
+
+  async inspectPlugin(input: string): Promise<PluginInstallCandidate> {
+    const packageName = this.parsePluginLink(input);
+    const encodedName = packageName.replace("/", "%2F");
+    const npmMetadata = await this.http.get(`https://registry.npmjs.org/${encodedName}`, { responseType: "json" }).toPromise();
+    if (!npmMetadata["keywords"] || !npmMetadata["keywords"].includes(constants.npmRequiredPluginKeyword)) {
+      throw new LoggedException(`${packageName} is not a Leapp plugin`, this, LogLevel.error, true);
+    }
+    const version = npmMetadata["dist-tags"].latest;
+    const versionMetadata = npmMetadata.versions[version];
+    const dist = versionMetadata.dist ?? {};
+    const warnings: string[] = [];
+
+    const tarballUrl: string = dist.tarball;
+    if (!tarballUrl?.startsWith("https://registry.npmjs.org/")) {
+      warnings.push(`The package is downloaded from outside the npm registry (${PluginManagerService.hostOf(tarballUrl)}).`);
+    }
+    let integrity: string | undefined;
+    if (typeof dist.integrity === "string" && /^sha512-[A-Za-z0-9+/]+={0,2}$/.test(dist.integrity)) {
+      integrity = dist.integrity;
+    } else {
+      warnings.push("The npm registry publishes no sha512 checksum for this version, so the download cannot be verified.");
+    }
+
+    const author = versionMetadata.author ?? npmMetadata.author;
+    const publisher: string = versionMetadata._npmUser?.name ?? author?.name ?? (typeof author === "string" ? author : undefined) ?? "unknown";
+    const repository = versionMetadata.repository ?? npmMetadata.repository;
+    const repositoryRaw: string | undefined = typeof repository === "string" ? repository : repository?.url;
+    const description: string = versionMetadata.description ?? npmMetadata.description ?? "";
+    const firstPublishedAt: string | undefined = npmMetadata.time?.created;
+    const weeklyDownloads = await this.weeklyDownloads(encodedName);
+    const newPackage = firstPublishedAt !== undefined && Date.now() - new Date(firstPublishedAt).getTime() < 30 * 24 * 60 * 60 * 1000;
+
+    return {
+      packageName,
+      version,
+      description: description.length > 200 ? description.substring(0, 200) + "…" : description,
+      publisher,
+      officialPublisher: constants.officialPluginPublishers.includes(publisher),
+      publishedAt: npmMetadata.time?.[version],
+      firstPublishedAt,
+      versionCount: Object.keys(npmMetadata.versions).length,
+      maintainerCount: (npmMetadata.maintainers ?? []).length,
+      repositoryUrl: repositoryRaw ? repositoryRaw.replace(/^git\+/, "") : undefined,
+      weeklyDownloads,
+      lowAdoption: newPackage || (weeklyDownloads !== undefined && weeklyDownloads < 100),
+      npmUrl: `https://www.npmjs.com/package/${packageName}`,
+      tarballUrl,
+      integrity,
+      warnings,
+      installedVersion: this.installedVersion(packageName),
+    };
+  }
+
+  async installPlugin(candidate: PluginInstallCandidate): Promise<void> {
+    const packageName = candidate.packageName;
+    const pluginsDir = this.nativeService.path.join(this.nativeService.os.homedir(), constants.leappDir, this._pluginDir);
 
     this.logService.log(new LoggedEntry(`We are ready to install Plugin ${packageName}, please wait...`, this, LogLevel.info, true));
 
-    const npmMetadata = await this.http.get(`https://registry.npmjs.org/${packageName}`, { responseType: "json" }).toPromise();
-    if (!npmMetadata["keywords"] || !npmMetadata["keywords"].includes("leapp-plugin")) {
-      throw new LoggedException(`${npmMetadata["name"]} is not a Leapp plugin`, this, LogLevel.error, true);
+    const tarballBuffer = Buffer.from(await this.http.get(candidate.tarballUrl, { responseType: "arraybuffer" }).toPromise());
+    if (candidate.integrity !== undefined) {
+      const actual = "sha512-" + this.nativeService.crypto.createHash("sha512").update(tarballBuffer).digest("base64");
+      if (actual !== candidate.integrity) {
+        throw new LoggedException(
+          `${packageName}@${candidate.version}: the downloaded package does not match the registry checksum. Nothing was installed.`,
+          this,
+          LogLevel.error,
+          true
+        );
+      }
     }
-    const version = npmMetadata["dist-tags"].latest;
-    const tarballUrl = npmMetadata.versions[version].dist.tarball;
-    const tarballPathComponents = tarballUrl.split("/");
-    const tarballFileName = tarballPathComponents[tarballPathComponents.length - 1];
-    const tarballBuffer = await this.http.get(tarballUrl, { responseType: "arraybuffer" }).toPromise();
-    const tarballFilePath = this.nativeService.path.join(pluginsDir, tarballFileName);
-    this.nativeService.fs.writeFileSync(tarballFilePath, Buffer.from(tarballBuffer));
+    const tarballPathComponents = candidate.tarballUrl.split("/");
+    const tarballFilePath = this.nativeService.path.join(pluginsDir, tarballPathComponents[tarballPathComponents.length - 1]);
+    this.nativeService.fs.writeFileSync(tarballFilePath, tarballBuffer);
 
     const pluginDir = this.nativeService.path.join(pluginsDir, packageName);
     await this.nativeService.fs.remove(pluginDir);
@@ -184,6 +269,68 @@ export class PluginManagerService {
 
     await this.nativeService.fs.remove(tarballFilePath);
     this.logService.log(new LoggedEntry(`Plugin ${packageName} installed correctly.`, this, LogLevel.info, true));
+  }
+
+  async requestInstall(
+    input: string,
+    source: PluginInstallSource,
+    confirm: (candidate: PluginInstallCandidate) => Promise<boolean>
+  ): Promise<boolean> {
+    const packageName = this.parsePluginLink(input);
+    if (source === "link" && this._refusedLinks.has(packageName)) {
+      this.logService.log(new LoggedEntry(`Plugin install request for ${packageName} ignored: refused earlier in this session`, this, LogLevel.info));
+      return false;
+    }
+    if (this._installRequestPending) {
+      this.logService.log(
+        new LoggedEntry(`Plugin install request for ${packageName} ignored: another request is waiting for an answer`, this, LogLevel.info)
+      );
+      return false;
+    }
+    this._installRequestPending = true;
+    try {
+      const candidate = await this.inspectPlugin(packageName);
+      if (!(await confirm(candidate))) {
+        if (source === "link") {
+          this._refusedLinks.add(packageName);
+        }
+        this.logService.log(new LoggedEntry(`Plugin ${packageName} not installed: refused by the user`, this, LogLevel.info));
+        return false;
+      }
+      await this.installPlugin(candidate);
+      await this.loadFromPluginDir();
+      return true;
+    } finally {
+      this._installRequestPending = false;
+    }
+  }
+
+  private async weeklyDownloads(encodedName: string): Promise<number | undefined> {
+    try {
+      const answer = await this.http.get(`https://api.npmjs.org/downloads/point/last-week/${encodedName}`, { responseType: "json" }).toPromise();
+      return typeof answer?.downloads === "number" ? answer.downloads : undefined;
+    } catch (_) {
+      return undefined;
+    }
+  }
+
+  private installedVersion(packageName: string): string | undefined {
+    const packageJsonPath = this.nativeService.path.join(
+      this.nativeService.os.homedir(),
+      constants.leappDir,
+      this._pluginDir,
+      packageName,
+      "package.json"
+    );
+    try {
+      if (!this.nativeService.fs.existsSync(packageJsonPath)) {
+        return undefined;
+      }
+      const version = JSON.parse(this.nativeService.fs.readFileSync(packageJsonPath, "utf-8")).version;
+      return typeof version === "string" ? version : undefined;
+    } catch (_) {
+      return undefined;
+    }
   }
 
   private extractMetadata(packageJson: any): IPluginMetadata {

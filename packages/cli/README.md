@@ -5,6 +5,8 @@ Leapp's Command Line Interface.
 
 It relies on Leapp Core, which encapsulates the domain logic.
 
+Leapp is maintained by [beSharp](https://www.besharp.it).
+
 For more information about the project visit the [site](www.leapp.cloud).
 
 [![oclif](https://img.shields.io/badge/cli-oclif-brightgreen.svg)](https://oclif.io)
@@ -25,7 +27,7 @@ $ npm install -g @noovolari/leapp-cli
 $ leapp COMMAND
 running command...
 $ leapp (--version)
-@noovolari/leapp-cli/0.1.65 darwin-arm64 node-v24.2.0
+@noovolari/leapp-cli/0.1.65 linux-x64 node-v26.13.0
 $ leapp --help [COMMAND]
 USAGE
   $ leapp COMMAND

@@ -250,7 +250,7 @@ export class CliProviderService {
 
   get awsSsoOidcService(): AwsSsoOidcService {
     if (!this.awsSsoOidcServiceInstance) {
-      this.awsSsoOidcServiceInstance = new AwsSsoOidcService(this.cliAwsSsoOidcVerificationWindowService, this.repository, true);
+      this.awsSsoOidcServiceInstance = new AwsSsoOidcService(this.cliAwsSsoOidcVerificationWindowService, this.repository);
     }
     return this.awsSsoOidcServiceInstance;
   }
@@ -461,7 +461,7 @@ export class CliProviderService {
     return this.teamServiceInstance;
   }
 
-  get inquirer(): CliInquirer.Inquirer {
+  get inquirer(): typeof CliInquirer {
     return CliInquirer;
   }
 }

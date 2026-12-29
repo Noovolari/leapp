@@ -1,5 +1,6 @@
 import { LeappCommand } from "../leapp-command";
-import { Config } from "@oclif/core/lib/config/config";
+import { Config } from "@oclif/core";
+import { constants } from "@noovolari/leapp-core/models/constants";
 
 export default class Version extends LeappCommand {
   static description = "Displays the Cli and Core versions";
@@ -13,6 +14,9 @@ export default class Version extends LeappCommand {
   async run(): Promise<void> {
     const cliVersion = require("../../package.json").version;
     const coreVersion = this.cliProviderService.logService.getCoreVersion();
-    this.log(`Leapp Cli\n` + `Version ${cliVersion} (Core: ${coreVersion})\n` + "© 2022 Noovolari");
+    this.log(
+      `Leapp Cli\nVersion ${cliVersion} (Core: ${coreVersion})\n${constants.copyrightNotice}\n` +
+        `Maintained by ${constants.maintainerName} — ${constants.maintainerUrl}`
+    );
   }
 }

@@ -20,8 +20,8 @@ export class AppService {
 
   awsSsmPluginVersion: string;
   awsCliVersion: string;
-  issueBody: string;
-  featureBody: string;
+
+  private programsChecked = false;
 
   /* Is used to detect if application is in compact or full mode */
   private triggers: MatMenuTrigger[];
@@ -43,17 +43,29 @@ export class AppService {
     // Global Configure logger
     if (this.appNativeService.log) {
       const logPaths = {
-        [OperatingSystem.mac]: `${this.appNativeService.process.env.HOME}/Library/Logs/Leapp/log.electronService.log`,
-        [OperatingSystem.linux]: `${this.appNativeService.process.env.HOME}/.config/Leapp/logs/log.electronService.log`,
-        [OperatingSystem.windows]: `${this.appNativeService.process.env.USERPROFILE}\\AppData\\Roaming\\Leapp\\log.electronService.log`,
+        [OperatingSystem.mac]: `${this.appNativeService.process.env.HOME}/Library/Logs/${constants.appName}/log.electronService.log`,
+        [OperatingSystem.linux]: `${this.appNativeService.process.env.HOME}/.config/${constants.appName}/logs/log.electronService.log`,
+        [OperatingSystem.windows]: `${this.appNativeService.process.env.USERPROFILE}\\AppData\\Roaming\\${constants.appName}\\log.electronService.log`,
       };
 
       this.appNativeService.log.transports.console.format = "[{y}-{m}-{d} {h}:{i}:{s}.{ms}] [{processType}] {text}";
       this.appNativeService.log.transports.file.format = "[{y}-{m}-{d} {h}:{i}:{s}.{ms}] [{level}] [{processType}] {text}";
-      this.appNativeService.log.transports.file.resolvePath = () => logPaths[this.detectOs()];
+      // the node entry reads the app name from the nearest package.json, which a dev run may not have
+      this.appNativeService.log.transports.file.setAppName(constants.appName);
+      this.appNativeService.log.transports.file.resolvePathFn = () => logPaths[this.detectOs()];
+      // the node entry would print [node]; keep the [renderer] tag the log has always had
+      this.appNativeService.log.variables.processType = "renderer";
     }
 
     this.getMetadata();
+  }
+
+  get issueBody(): string {
+    return this.reportBody("Please include a detailed description of the issue");
+  }
+
+  get featureBody(): string {
+    return this.reportBody("Please include a detailed description of the feature you'd like to propose");
   }
 
   // TODO: get directly from AppNativeService
@@ -123,7 +135,8 @@ export class AppService {
     try {
       // Clear all extra data
       const getAppPath = this.appNativeService.path.join(this.appNativeService.app.getPath("appData"), constants.appName);
-      this.appNativeService.rimraf.sync(getAppPath + "/Partitions/leapp*");
+      // rimraf 4+ expands wildcards only with glob: true
+      this.appNativeService.rimraf.sync(getAppPath + "/Partitions/leapp*", { glob: true });
 
       // Cleaning Library Electron Cache
       await this.appNativeService.session.defaultSession.clearStorageData();
@@ -239,7 +252,9 @@ export class AppService {
     this.windowService.getCurrentWindow().show();
     this.getDialog().showMessageBox({
       icon: __dirname + `/assets/images/Leapp.png`,
-      message: `Leapp\n` + `Version ${version} (Core: ${coreVersion})\n` + "© 2022 Noovolari",
+      message:
+        `Leapp\nVersion ${version} (Core: ${coreVersion})\n${constants.copyrightNotice}\n` +
+        `Maintained by ${constants.maintainerName} — ${constants.maintainerUrl}`,
       buttons: ["Ok"],
     });
   }
@@ -267,19 +282,16 @@ export class AppService {
       }
     };
 
+    // both programs are always looked for, so the issue text can name each missing one; only the first error is shown
     this.getAwsCliVersion()
-      .then(() => {
-        this.getSessionManagerPluginVersion()
-          .then(() => {
-            this.setIssueBody();
-          })
-          .catch((error) => {
-            printError(error);
-          });
-      })
-      .catch((error) => {
-        printError(error);
-      });
+      .then(
+        () => this.getSessionManagerPluginVersion().catch(printError),
+        (error) => {
+          printError(error);
+          return this.getSessionManagerPluginVersion().catch(() => {});
+        }
+      )
+      .finally(() => (this.programsChecked = true));
   }
 
   private async getAwsCliVersion(): Promise<void> {
@@ -311,28 +323,19 @@ export class AppService {
     }
   }
 
-  private setIssueBody(): void {
-    this.issueBody = `### Description:
-> Please include a detailed description of the issue (and an image or screen recording, if applicable)
+  private reportBody(description: string): string {
+    // a program is "not found" only once it has been looked for
+    const missing = this.programsChecked ? "not found (not installed, or not in the PATH)" : "not checked yet";
+    return `### Description:
+> ${description} (and an image or screen recording, if applicable)
 
 
 ### Details:
 | Leapp Version | ${this.appNativeService.app.getVersion()} |
 | --- | --- |
-| SsmPluginVersion | ${this.awsSsmPluginVersion} |
+| SsmPluginVersion | ${this.awsSsmPluginVersion || missing} |
 | Platform | ${process.platform} |
-| Awscli | ${this.awsCliVersion}
-`;
-    this.featureBody = `### Description:
-> Please include a detailed description of the feature you'd like to propose (and an image or screen recording, if applicable)
-
-
-### Details:
-| Leapp Version | ${this.appNativeService.app.getVersion()} |
-| --- | --- |
-| SsmPluginVersion | ${this.awsSsmPluginVersion} |
-| Platform | ${process.platform} |
-| Awscli | ${this.awsCliVersion}
+| Awscli | ${this.awsCliVersion || missing}
 `;
   }
 }

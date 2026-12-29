@@ -2,7 +2,7 @@ site_name: Leapp - Docs
 site_url: https://docs.leapp.cloud/
 repo_url: https://github.com/Noovolari/leapp
 site_description: 'Leapp is a tool for developers to manage, secure, and access the cloud. Manage AWS and Azure credentials centrally'
-copyright: '© 2022 Noovolari, All rights reserved. | Powered by beSharp'
+copyright: '© 2026 beSharp spa'
 
 nav:
   - 'Get Started':

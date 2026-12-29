@@ -1,4 +1,4 @@
-import { AfterContentChecked, Component, ElementRef, OnDestroy, OnInit, ViewChild } from "@angular/core";
+import { AfterContentChecked, Component, ElementRef, OnDestroy, OnInit, ViewChild, ChangeDetectionStrategy } from "@angular/core";
 import { BsModalService } from "ngx-bootstrap/modal";
 import { OptionsDialogComponent } from "../dialogs/options-dialog/options-dialog.component";
 import { CreateDialogComponent } from "../dialogs/create-dialog/create-dialog.component";
@@ -20,11 +20,10 @@ import { WindowService } from "../../services/window.service";
 import { OptionsService } from "../../services/options.service";
 import { AzureSession } from "@noovolari/leapp-core/models/azure/azure-session";
 import { OperatingSystem } from "@noovolari/leapp-core/models/operating-system";
-import { UpdaterService } from "../../services/updater.service";
-import { LeappNotification, LeappNotificationType } from "@noovolari/leapp-core/models/notification";
+import { LeappNotification } from "@noovolari/leapp-core/models/notification";
 import { InfoDialogComponent } from "../dialogs/info-dialog/info-dialog.component";
+import { UpdaterService } from "../../services/updater.service";
 import { NotificationService } from "@noovolari/leapp-core/services/notification-service";
-import { NoovolariDialogComponent } from "../dialogs/noovolari-dialog/noovolari-dialog.component";
 
 export const compactMode = new BehaviorSubject<boolean>(false);
 export const globalFilteredSessions = new BehaviorSubject<Session[]>([]);
@@ -47,6 +46,8 @@ export const globalColumnsCount = new BehaviorSubject<number>(null);
   selector: "app-command-bar",
   templateUrl: "./command-bar.component.html",
   styleUrls: ["./command-bar.component.scss"],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false,
 })
 export class CommandBarComponent implements OnInit, OnDestroy, AfterContentChecked {
   @ViewChild("parent") parent: ElementRef;
@@ -89,8 +90,8 @@ export class CommandBarComponent implements OnInit, OnDestroy, AfterContentCheck
   constructor(
     public optionsService: OptionsService,
     private bsModalService: BsModalService,
+    private updaterService: UpdaterService,
     public appService: AppService,
-    public updaterService: UpdaterService,
     public appNativeService: AppNativeService,
     private appProviderService: AppProviderService,
     private windowService: WindowService
@@ -113,31 +114,9 @@ export class CommandBarComponent implements OnInit, OnDestroy, AfterContentCheck
 
     this.notificationService = this.appProviderService.notificationService;
 
-    let notifications = this.notificationService.getNotifications().filter((n) => n.uuid === "noovolari-1000");
-    if (!notifications.find((n) => n.uuid === "noovolari-1000")) {
-      notifications = [
-        new LeappNotification(
-          "noovolari-1000",
-          LeappNotificationType.info,
-          "Noovolari important communication",
-          "Read more",
-          "",
-          false,
-          "https://blog.leapp.cloud/noovolari-has-officially-come-to-an-end",
-          "medal",
-          true
-        ),
-      ];
-    }
-    this.notificationService.setNotifications(notifications);
-
-    const firstNotReadPopupNotification = notifications.find((n) => n.popup && !n.read);
-    if (firstNotReadPopupNotification) {
-      const timeout = setTimeout(() => {
-        clearTimeout(timeout);
-        this.openNoovolariModal(firstNotReadPopupNotification);
-      }, 5000);
-    }
+    // Earlier versions stored only the closure notice of the previous maintainer, which no longer exists: the stored
+    // list is cleared, so it is dropped on this save and no notification is shown at start.
+    this.notificationService.setNotifications([]);
   }
 
   private static changeSessionsTableHeight() {
@@ -148,15 +127,9 @@ export class CommandBarComponent implements OnInit, OnDestroy, AfterContentCheck
     return this.notificationService.getNotifications();
   }
 
-  get isIssueButtonEnabled(): boolean {
-    return !!this.appService.awsSsmPluginVersion && !!this.appService.awsCliVersion && !!this.appService.issueBody;
-  }
-
   get isNotificationPending(): boolean {
-    return (
-      this.appProviderService.notificationService.getNotifications(true).length > 0 ||
-      (this.updaterService.isReady() && this.updaterService.isUpdateNeeded())
-    );
+    // An update not yet acknowledged also lights the dot
+    return this.appProviderService.notificationService.getNotifications(true).length > 0 || this.updaterService.isUpdateNeeded();
   }
 
   ngOnInit(): void {
@@ -315,36 +288,25 @@ export class CommandBarComponent implements OnInit, OnDestroy, AfterContentCheck
     }
   }
 
+  // The release notes in the info dialog (empty when they can't be downloaded)
   async goToWhatsNew(): Promise<void> {
-    const title = "What's new";
-    const releaseNotes = await this.updaterService.getReleaseNote();
-
-    this.bsModalService.show(InfoDialogComponent, {
-      animated: false,
-      initialState: {
-        title,
-        description: releaseNotes,
-      },
-    });
+    const description = await this.updaterService.getReleaseNotes();
+    this.bsModalService.show(InfoDialogComponent, { animated: false, initialState: { title: "What's new", description } });
   }
 
   goToGettingStarted(): void {
     this.windowService.openExternalUrl("https://docs.leapp.cloud/");
   }
 
-  goToJoinTheCommunity(): void {
-    this.windowService.openExternalUrl(constants.slackUrl);
-  }
-
   openAnIssue(): void {
     this.windowService.openExternalUrl(
-      `https://github.com/noovolari/leapp/issues/new?labels=bug&body=${encodeURIComponent(this.appService.issueBody)}`
+      `https://github.com/Noovolari/leapp/issues/new?labels=bug&body=${encodeURIComponent(this.appService.issueBody)}`
     );
   }
 
   requestAFeature(): void {
     this.windowService.openExternalUrl(
-      `https://github.com/noovolari/leapp/issues/new?labels=enhancement&body=${encodeURIComponent(this.appService.featureBody)}`
+      `https://github.com/Noovolari/leapp/issues/new?labels=enhancement&body=${encodeURIComponent(this.appService.featureBody)}`
     );
   }
 
@@ -353,20 +315,6 @@ export class CommandBarComponent implements OnInit, OnDestroy, AfterContentCheck
     this.bsModalService.show(InfoDialogComponent, {
       animated: false,
       class: "leapp-team-early-access-modal",
-      initialState: {
-        title: notification.title,
-        description: notification.description,
-        link: notification?.link,
-        buttonName: notification.buttonActionName,
-      },
-    });
-  }
-
-  openNoovolariModal(notification: LeappNotification): void {
-    this.notificationService.setNotificationAsRead(notification.uuid);
-    this.bsModalService.show(NoovolariDialogComponent, {
-      animated: false,
-      class: "noovolari-modal",
       initialState: {
         title: notification.title,
         description: notification.description,

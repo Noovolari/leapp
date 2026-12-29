@@ -7,6 +7,14 @@ import { IOpenExternalUrlService } from "@noovolari/leapp-core/interfaces/i-open
 import { AppProviderService } from "./app-provider.service";
 import { LoggedEntry, LogLevel } from "@noovolari/leapp-core/services/log-service";
 import { AuthorizationDialogComponent } from "../components/dialogs/authorization-dialog/authorization-dialog.component";
+import { assertExternalUrl } from "@noovolari/leapp-core/services/external-url";
+
+export interface ConfirmDialogOptions {
+  /** Cancel is a focused button, so Enter cancels. */
+  defaultCancel?: boolean;
+  /** Opens on top of the dialogs already shown instead of closing them. */
+  keepOtherModals?: boolean;
+}
 
 @Injectable({
   providedIn: "root",
@@ -34,9 +42,12 @@ export class WindowService implements IOpenExternalUrlService {
       resizable: true,
       show,
       title,
+      // Remote pages (IdP, SSO verification, checkout) run without Node, isolated and sandboxed.
       webPreferences: {
         devTools: !environment.production,
-        worldSafeExecuteJavaScript: true,
+        nodeIntegration: false,
+        contextIsolation: true,
+        sandbox: true,
         partition: `persist:leapp-${btoa(url)}`,
       },
     };
@@ -77,16 +88,18 @@ export class WindowService implements IOpenExternalUrlService {
    * @param cancelText
    */
   // eslint-disable-next-line @typescript-eslint/explicit-module-boundary-types
-  confirmDialog(message: string, callback: any, confirmText?: string, cancelText?: string) {
-    for (let i = 1; i <= this.modalService.getModalsCount(); i++) {
-      this.modalService.hide(i);
+  confirmDialog(message: string, callback: any, confirmText?: string, cancelText?: string, options: ConfirmDialogOptions = {}) {
+    if (!options.keepOtherModals) {
+      for (let i = 1; i <= this.modalService.getModalsCount(); i++) {
+        this.modalService.hide(i);
+      }
     }
 
     this.getCurrentWindow().show();
     return this.modalService.show(ConfirmationDialogComponent, {
       animated: false,
       class: "confirm-modal",
-      initialState: { message, callback, confirmText, cancelText },
+      initialState: { message, callback, confirmText, cancelText, defaultCancel: options.defaultCancel ?? false },
     });
   }
 
@@ -113,6 +126,7 @@ export class WindowService implements IOpenExternalUrlService {
    * @param url - url to open
    */
   openExternalUrl(url: string): void {
+    assertExternalUrl(url, this);
     this.electronService.shell.openExternal(url);
   }
 

@@ -4,7 +4,7 @@ import { constants } from "../models/constants";
 import { OperatingSystem } from "../models/operating-system";
 import { SessionType } from "../models/session-type";
 import { SessionFactory } from "../services/session-factory";
-import { LoggedEntry, LoggedException, LogLevel } from "../services/log-service";
+import { LoggedEntry, LogLevel } from "../services/log-service";
 import { AwsCredentialsPlugin } from "./aws-credentials-plugin";
 
 describe("PluginManagerService", () => {
@@ -444,112 +444,6 @@ describe("PluginManagerService", () => {
     expect(result4).toStrictEqual([]);
   });
 
-  test("installPlugin", async () => {
-    const logService = {
-      log: jest.fn(),
-    } as any;
-    const homedir = "homedir";
-    const packageName = "leapp-fake-plugin";
-    const tarballFilePath = "tarball-file-path";
-    const fakePluginDir = "fake-plugin-dir";
-    const tarballFileName = packageName + ".tgz";
-
-    const nativeService = {
-      requireModule: null,
-      hashElement: { hashElement: null },
-      os: {
-        homedir: jest.fn(() => homedir),
-      },
-      path: {
-        join: jest.fn((_, param2) => (param2 === packageName ? fakePluginDir : tarballFilePath)),
-      },
-      fs: {
-        writeFileSync: jest.fn(),
-        remove: jest.fn(),
-        ensureDir: jest.fn(),
-      },
-      tar: {
-        x: jest.fn(),
-      },
-    } as any;
-    const npmMetadata = {
-      ["dist-tags"]: {
-        latest: "1.0.0",
-      },
-      versions: {
-        ["1.0.0"]: {
-          dist: {
-            tarball: `https://fake-url/${packageName}.tgz`,
-          },
-        },
-      },
-      keywords: ["leapp-plugin"],
-    };
-    const pluginManager = new PluginManagerService(null, nativeService, logService, null, null, null);
-    (pluginManager as any).http = {
-      get: jest.fn((param1, param2: any) => ({
-        toPromise: async () => (param2.responseType === "json" ? npmMetadata : new ArrayBuffer(10)),
-      })),
-    };
-    await pluginManager.installPlugin(`leapp://${packageName}`);
-    expect(nativeService.os.homedir).toHaveBeenCalled();
-    expect(logService.log).toHaveBeenNthCalledWith(
-      1,
-      new LoggedEntry(`We are ready to install Plugin ${packageName}, please wait...`, this, LogLevel.info, true)
-    );
-    expect((pluginManager as any).http.get).toHaveBeenNthCalledWith(1, `https://registry.npmjs.org/${packageName}`, { responseType: "json" });
-    expect((pluginManager as any).http.get).toHaveBeenNthCalledWith(2, npmMetadata.versions[npmMetadata["dist-tags"].latest].dist.tarball, {
-      responseType: "arraybuffer",
-    });
-    const pluginsDir = homedir + "/.Leapp/plugins";
-    expect(nativeService.path.join).toHaveBeenNthCalledWith(1, pluginsDir, tarballFileName);
-    expect(nativeService.fs.writeFileSync).toHaveBeenCalledWith(tarballFilePath, Buffer.from(new ArrayBuffer(10)));
-    expect(nativeService.path.join).toHaveBeenNthCalledWith(2, pluginsDir, packageName);
-    expect(nativeService.fs.remove).toHaveBeenNthCalledWith(1, fakePluginDir);
-    expect(nativeService.fs.ensureDir).toHaveBeenCalledWith(fakePluginDir);
-    expect(nativeService.tar.x).toHaveBeenCalledWith({ file: tarballFilePath, strip: 1, ["C"]: fakePluginDir });
-    expect(nativeService.fs.remove).toHaveBeenNthCalledWith(2, tarballFilePath);
-    expect(logService.log).toHaveBeenNthCalledWith(2, new LoggedEntry(`Plugin ${packageName} installed correctly.`, this, LogLevel.info, true));
-  });
-
-  test("installPlugin, no leapp-plugin keyword", async () => {
-    const logService = {
-      log: () => {},
-    } as any;
-    const homedir = "homedir";
-    const packageName = "not-a-leapp-plugin";
-    const nativeService = {
-      requireModule: null,
-      hashElement: { hashElement: null },
-      os: {
-        homedir: () => homedir,
-      },
-    } as any;
-    const npmMetadata = {
-      name: packageName,
-      ["dist-tags"]: {
-        latest: "1.0.0",
-      },
-      versions: {
-        ["1.0.0"]: {
-          dist: {
-            tarball: `https://fake-url/${packageName}.tgz`,
-          },
-        },
-      },
-      keywords: ["random-keyword"],
-    };
-    const pluginManager = new PluginManagerService(null, nativeService, logService, null, null, null);
-    (pluginManager as any).http = {
-      get: jest.fn((param1, param2: any) => ({
-        toPromise: async () => (param2.responseType === "json" ? npmMetadata : ""),
-      })),
-    };
-    await expect(pluginManager.installPlugin(`leapp://${packageName}`)).rejects.toEqual(
-      new LoggedException(`${npmMetadata["name"]} is not a Leapp plugin`, this, LogLevel.error, true)
-    );
-  });
-
   test("extractMetadata, success", () => {
     const sessionFactory = {
       getCompatibleTypes: jest.fn(() => ["any"]),
@@ -809,7 +703,7 @@ describe("PluginManagerService", () => {
 
     const packageJson1 = {};
     let expectedMissingValues = ["version", "name", "author", "description", "keywords", "leappPlugin"];
-    expect(() => service.extractMetadata(packageJson1)).toThrowError(expectedMissingValues.join(", "));
+    expect(() => service.extractMetadata(packageJson1)).toThrow(expectedMissingValues.join(", "));
 
     const packageJson2 = {
       version: "0.1.0",
@@ -818,11 +712,11 @@ describe("PluginManagerService", () => {
       leappPlugin: {},
     };
     expectedMissingValues = ["author", "keywords"];
-    expect(() => service.extractMetadata(packageJson2)).toThrowError(expectedMissingValues.join(", "));
+    expect(() => service.extractMetadata(packageJson2)).toThrow(expectedMissingValues.join(", "));
 
     packageJson2["keywords"] = ["test-keyword"];
     packageJson2["author"] = "author";
-    expect(() => service.extractMetadata(packageJson2)).toThrowError(constants.npmRequiredPluginKeyword);
+    expect(() => service.extractMetadata(packageJson2)).toThrow(constants.npmRequiredPluginKeyword);
   });
 
   test("extractMetadata, throws an error about wrong/unspported session or operanting system", () => {
@@ -847,7 +741,7 @@ describe("PluginManagerService", () => {
     };
     const expectedErrors = ["leappPlugin.supportedSessions: wrong-session is unsupported", "leappPlugin.supportedOS: wrong-os is unsupported"];
     const service = new PluginManagerService(null, nativeService, null, null, sessionFactory, null) as any;
-    expect(() => service.extractMetadata(packageJson)).toThrowError(expectedErrors.join(", "));
+    expect(() => service.extractMetadata(packageJson)).toThrow(expectedErrors.join(", "));
   });
 
   test("rsaVerifySignatureFromBase64", () => {

@@ -48,7 +48,7 @@ describe("MsalPersistenceService", () => {
     '            "environment": "login.microsoftonline.com",\n' +
     '            "realm": "organizations",\n' +
     '            "local_account_id": "6cfc5091-d9d2-40dd-832b-60a71a2d2645",\n' +
-    '            "username": "john.doe@noovolari.net",\n' +
+    '            "username": "john.doe@example.com",\n' +
     '            "authority_type": "MSSTS"\n' +
     "        }\n" +
     "    },\n" +

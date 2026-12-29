@@ -20,8 +20,8 @@ export class AppService {
 
   awsSsmPluginVersion: string;
   awsCliVersion: string;
-  issueBody: string;
-  featureBody: string;
+
+  private programsChecked = false;
 
   /* Is used to detect if application is in compact or full mode */
   private triggers: MatMenuTrigger[];
@@ -58,6 +58,14 @@ export class AppService {
     }
 
     this.getMetadata();
+  }
+
+  get issueBody(): string {
+    return this.reportBody("Please include a detailed description of the issue");
+  }
+
+  get featureBody(): string {
+    return this.reportBody("Please include a detailed description of the feature you'd like to propose");
   }
 
   // TODO: get directly from AppNativeService
@@ -244,7 +252,9 @@ export class AppService {
     this.windowService.getCurrentWindow().show();
     this.getDialog().showMessageBox({
       icon: __dirname + `/assets/images/Leapp.png`,
-      message: `Leapp\n` + `Version ${version} (Core: ${coreVersion})\n` + "© 2022 Noovolari",
+      message:
+        `Leapp\nVersion ${version} (Core: ${coreVersion})\n${constants.copyrightNotice}\n` +
+        `Maintained by ${constants.maintainerName} — ${constants.maintainerUrl}`,
       buttons: ["Ok"],
     });
   }
@@ -272,19 +282,16 @@ export class AppService {
       }
     };
 
+    // both programs are always looked for, so the issue text can name each missing one; only the first error is shown
     this.getAwsCliVersion()
-      .then(() => {
-        this.getSessionManagerPluginVersion()
-          .then(() => {
-            this.setIssueBody();
-          })
-          .catch((error) => {
-            printError(error);
-          });
-      })
-      .catch((error) => {
-        printError(error);
-      });
+      .then(
+        () => this.getSessionManagerPluginVersion().catch(printError),
+        (error) => {
+          printError(error);
+          return this.getSessionManagerPluginVersion().catch(() => {});
+        }
+      )
+      .finally(() => (this.programsChecked = true));
   }
 
   private async getAwsCliVersion(): Promise<void> {
@@ -316,28 +323,19 @@ export class AppService {
     }
   }
 
-  private setIssueBody(): void {
-    this.issueBody = `### Description:
-> Please include a detailed description of the issue (and an image or screen recording, if applicable)
+  private reportBody(description: string): string {
+    // a program is "not found" only once it has been looked for
+    const missing = this.programsChecked ? "not found (not installed, or not in the PATH)" : "not checked yet";
+    return `### Description:
+> ${description} (and an image or screen recording, if applicable)
 
 
 ### Details:
 | Leapp Version | ${this.appNativeService.app.getVersion()} |
 | --- | --- |
-| SsmPluginVersion | ${this.awsSsmPluginVersion} |
+| SsmPluginVersion | ${this.awsSsmPluginVersion || missing} |
 | Platform | ${process.platform} |
-| Awscli | ${this.awsCliVersion}
-`;
-    this.featureBody = `### Description:
-> Please include a detailed description of the feature you'd like to propose (and an image or screen recording, if applicable)
-
-
-### Details:
-| Leapp Version | ${this.appNativeService.app.getVersion()} |
-| --- | --- |
-| SsmPluginVersion | ${this.awsSsmPluginVersion} |
-| Platform | ${process.platform} |
-| Awscli | ${this.awsCliVersion}
+| Awscli | ${this.awsCliVersion || missing}
 `;
   }
 }

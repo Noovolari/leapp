@@ -3,7 +3,7 @@ import { BsModalRef } from "ngx-bootstrap/modal";
 import { constants } from "@noovolari/leapp-core/models/constants";
 import { UpdateDialogComponent } from "./update-dialog.component";
 
-// The update dialog: title, version and date, notes, and what each button reports.
+// The restored update dialog: title, version and date, notes, and what each button reports.
 describe("UpdateDialogComponent", () => {
   let fixture: ComponentFixture<UpdateDialogComponent>;
   let answers: string[];

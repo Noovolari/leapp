@@ -1,5 +1,5 @@
 // Shared Karma kit for the dialogs: the real components against an in-memory core (FakeCore) and recording doubles
-// For the client boundaries (modal service, window service). Used by the dialog specs.
+// for the client boundaries (modal service, window service). Used by the dialog form and dialog message specs.
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { NO_ERRORS_SCHEMA, Type } from "@angular/core";
 import { CommonModule } from "@angular/common";
@@ -88,7 +88,7 @@ export class FakeCore {
     changeNamedProfile: async (session: any, profileId: string) => {
       session.profileId = profileId;
     },
-    // Same answers as core NamedProfilesService.validateNewProfileName
+    // same answers as core NamedProfilesService.validateNewProfileName
     validateNewProfileName: (name: string): true | string =>
       name === "default"
         ? '"default" is not a valid profile name'

@@ -2,7 +2,7 @@ import { Component, Input, ChangeDetectionStrategy, ViewEncapsulation } from "@a
 import { BsModalRef } from "ngx-bootstrap/modal";
 import { constants } from "@noovolari/leapp-core/models/constants";
 
-// The update dialog. The notes arrive already rendered by UpdaterService (Markdown without
+// The update dialog, restored. The notes arrive already rendered by UpdaterService (Markdown without
 // raw HTML) and still go through Angular's sanitiser ([innerHTML]). No view encapsulation, as in 0.26.1: the styles
 // reach the rendered notes.
 @Component({

@@ -3,7 +3,7 @@ import Version from "./version";
 import { oclifTestConfig } from "../../test/oclif-test-config";
 
 describe("Version", () => {
-  test("run", async () => {
+  test("prints the versions, the beSharp copyright and the maintainer, never Noovolari", async () => {
     const cliProviderService = { logService: { getCoreVersion: () => "test-core" } } as any;
 
     const command = new Version([], oclifTestConfig);
@@ -13,6 +13,9 @@ describe("Version", () => {
 
     await command.run();
 
-    expect(command.log).toHaveBeenCalledWith(`Leapp Cli\n` + `Version ${cliVersion} (Core: test-core)\n` + "© 2022 Noovolari");
+    expect(command.log).toHaveBeenCalledWith(
+      `Leapp Cli\nVersion ${cliVersion} (Core: test-core)\n© 2026 beSharp spa\nMaintained by beSharp — https://www.besharp.it`
+    );
+    expect(JSON.stringify((command.log as any).mock.calls).toLowerCase()).not.toContain("noovolari");
   });
 });

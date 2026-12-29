@@ -5,7 +5,7 @@ const { autoUpdater } = require("electron-updater");
 
 const CHECK_INTERVAL_MINUTES = 10;
 
-// The update check. It only finds out whether a newer version exists and tells the
+// The update check, restored. It only finds out whether a newer version exists and tells the
 // renderer (UPDATE_AVAILABLE); nothing is downloaded or installed. Errors are only logged.
 export const startAutoUpdater = (getWindow: () => any): void => {
   const feed = updateFeed(currentFlavor(), process.env.LEAPP_UPDATE_FEED_URL);

@@ -76,7 +76,7 @@ export class ExtensionWebsocketService {
 
   /**
    * Listens on loopback only: 127.0.0.1 and ::1, never every interface, so other hosts on the network
-   * Can't connect. The port is the flavor's (8095 prod, the published extension; 8096 dev; 8097 qa).
+   * can't connect. The port is the flavor's (8095 prod, the published extension; 8096 dev; 8097 qa).
    */
   start(): void {
     if (this.wsServers.length > 0) {

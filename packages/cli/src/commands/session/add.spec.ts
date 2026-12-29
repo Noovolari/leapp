@@ -36,7 +36,7 @@ describe("AddSession", () => {
     };
     let command = getTestCommand(cliProviderService, null, ["--providerType"]);
     command.log = jest.fn();
-    // Oclif 5 lists the allowed values (oclif 2: "Flag --providerType expects a value")
+    // oclif 5 lists the allowed values (oclif 2: "Flag --providerType expects a value")
     await expect(command.run()).rejects.toThrow("Flag --providerType expects one of these values: aws");
 
     command = getTestCommand(cliProviderService, null, ["--providerType", "fake"]);

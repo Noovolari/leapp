@@ -4,7 +4,7 @@ import { LogLevel } from "../services/log-service";
 /**
  * Build flavors. `prod` is what users install; `dev` is anything built or run from the repository.
  * A dev Leapp uses its own workspace dir, keychain service, socket, ports and binary names, so it never
- * Touches an installed prod Leapp. `qa` belongs to the functional test harness. Each client entry point sets LEAPP_FLAVOR from its package.json
+ * touches an installed prod Leapp. `qa` belongs to the functional test harness. Each client entry point sets LEAPP_FLAVOR from its package.json
  * (`leappFlavor`) before core is loaded; unset means prod.
  */
 export type LeappFlavor = "prod" | "dev" | "qa";

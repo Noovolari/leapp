@@ -28,8 +28,8 @@ Lastly, from the Leapp Plugins tab in the Option menu, click on the refresh icon
 
 !!! Warning
 
-    Adding plugins is at your own risk! We cannot currently guarantee that a plugin is safe, so BE CAREFUL when you install something from an unknown source. 
-    A plugin verification system is under development and will be available later this year.
+    Adding plugins is at your own risk! We cannot currently guarantee that a plugin is safe, so BE CAREFUL when you install something from an unknown source.
+    Leapp does not verify who wrote a plugin. A plugin runs with your user's permissions and can read your session's credentials. Leapp asks before installing any plugin, from a leapp:// link or from Options, and shows what the npm registry says about it. Install only plugins you trust.
 
 ##Disable a Plugin
 

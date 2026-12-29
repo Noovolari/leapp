@@ -494,7 +494,7 @@ small.text-error {
 }
 
 // the legacy subheader was a 48px box on a 16px line; MDC adds 12px margins around a 24px line
-// Instead. Padding and alignment come from the .mat-mdc-subheader rule below.
+// instead. Padding and alignment come from the .mat-mdc-subheader rule below.
 .mat-mdc-list-base .mat-mdc-subheader {
   font-size: 14px !important;
   color: $table-text;

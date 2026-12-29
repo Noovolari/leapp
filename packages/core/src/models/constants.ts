@@ -38,7 +38,10 @@ export const constants = {
   },
   latestUrl: "https://leapp.cloud/releases.html",
   workspaceLastVersion: 7,
-  slackUrl: "https://join.slack.com/t/noovolari/shared_invite/zt-opn8q98k-HDZfpJ2_2U3RdTnN~u_B~Q",
+  // who maintains Leapp: the About box and `leapp version` read these, nothing else spells the maintainer
+  maintainerName: "beSharp",
+  maintainerUrl: "https://www.besharp.it",
+  copyrightNotice: "© 2026 beSharp spa",
   localWorkspaceName: "Local workspace",
   localWorkspaceDescription: "Community Edition",
   currentWorkspaceKeychainKey: "current-workspace",
@@ -102,6 +105,8 @@ export const constants = {
   },
 
   npmRequiredPluginKeyword: "leapp-plugin",
+  // npm accounts that maintain @noovolari/leapp-core: the plugin install dialog marks them as official publishers
+  officialPluginPublishers: ["andreacavagna01", "urz9999", "marco.vanetti", "herrvilla"],
   skipPluginValidation: true,
   disablePluginSystem: false,
   pluginPortalUrl: "https://vv0r45fadf.execute-api.eu-west-1.amazonaws.com/api/api/v1/plugins",

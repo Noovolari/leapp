@@ -22,7 +22,7 @@ export const releaseNotesUrl = "https://asset.noovolari.com/CHANGELOG.md";
  * The update check of the renderer. The main process sends UPDATE_AVAILABLE; this service
  * compares the offered version with the one the user last acknowledged (`.latest.json` in the flavor's folder), opens
  * the update dialog, and feeds the bell dot, the tray entry and "What's new". Release notes are Markdown rendered
- * Without raw HTML (AC27): this renderer has Node access.
+ * without raw HTML: this renderer has Node access.
  */
 @Injectable({
   providedIn: "root",

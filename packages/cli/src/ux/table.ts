@@ -1,6 +1,6 @@
 /*
  * Table output of the list commands, ported from @oclif/core 2.1.4 (lib/cli-ux/styled/table.js, screen.js),
- * Which oclif 4 removed. Scripts parse this output, so it must stay byte-identical.
+ * which oclif 4 removed. Scripts parse this output, so it must stay byte-identical.
  *
  * Copyright (c) 2018 Salesforce.com, inc. MIT License: Permission is hereby granted, free of charge, to any
  * person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the

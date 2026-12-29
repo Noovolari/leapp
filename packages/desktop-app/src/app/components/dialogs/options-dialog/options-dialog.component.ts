@@ -32,6 +32,8 @@ export enum LeappPlanStatus {
 export const globalLeappProPlanStatus = new BehaviorSubject<LeappPlanStatus>(LeappPlanStatus.free);
 
 import { escapeHtml } from "../../../services/escape-html";
+import { PluginInstallService } from "../../../services/plugin-install.service";
+
 @Component({
   selector: "app-options-dialog",
   templateUrl: "./options-dialog.component.html",
@@ -199,7 +201,8 @@ export class OptionsDialogComponent implements OnInit, AfterViewInit, OnDestroy 
     private toasterService: MessageToasterService,
     private modalService: BsModalService,
     private router: Router,
-    private extensionWebsocketService: ExtensionWebsocketService
+    private extensionWebsocketService: ExtensionWebsocketService,
+    private pluginInstallService: PluginInstallService
   ) {
     this.selectedTerminal = this.optionsService.macOsTerminal || constants.macOsTerminal;
 
@@ -609,7 +612,7 @@ export class OptionsDialogComponent implements OnInit, AfterViewInit, OnDestroy 
     this.fetchingPlugins = true;
     if (this.form.controls.pluginDeepLink.value) {
       try {
-        await this.appProviderService.pluginManagerService.installPlugin(this.form.controls.pluginDeepLink.value);
+        await this.pluginInstallService.installFromOptions(this.form.controls.pluginDeepLink.value);
         await this.refreshPluginList();
       } catch (error) {
         this.appProviderService.logService.log(new LoggedEntry(error.message, this, LogLevel.error, true));
@@ -667,11 +670,6 @@ export class OptionsDialogComponent implements OnInit, AfterViewInit, OnDestroy 
 
   setBillingPeriod(): void {
     this.selectedPeriod = this.selectedPeriod === BillingPeriod.yearly ? BillingPeriod.monthly : BillingPeriod.yearly;
-  }
-
-  async contactSupport(): Promise<void> {
-    const email = await this.appProviderService.keychainService.getSecret(constants.appName, "leapp-enabled-plan-email");
-    this.windowService.openExternalUrl(`mailto:support@noovolari.com?subject=Leapp%20Sign-up%20support%20request%20${email}`);
   }
 
   contactSales(): void {

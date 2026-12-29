@@ -5,11 +5,12 @@
 
 <h1 align="center">Leapp</h1>
 
+<p align="center">Maintained by <a href="https://www.besharp.it">beSharp</a></p>
+
 <h4 align="center">
   <a href="https://www.leapp.cloud">Website</a> |
-  <a href="https://roadmap.leapp.cloud/tabs/4-in-progress">Roadmap</a> |
   <a href="https://medium.com/leapp-cloud">Blog</a> |
-  <a href="https://join.slack.com/t/noovolari/shared_invite/zt-opn8q98k-HDZfpJ2_2U3RdTnN~u_B~Q">TOPS community</a> |
+  <a href="https://github.com/Noovolari/leapp/discussions">Community</a> |
   <a href="https://docs.leapp.cloud">Documentation</a> |
   <a href="https://docs.leapp.cloud/latest/troubleshooting/app-data/">Troubleshooting</a>
 
@@ -17,7 +18,7 @@
 
 <p align="center">
   <a href="https://github.com/Noovolari/leapp/blob/master/LICENSE"><img alt="License" src="https://img.shields.io/github/license/noovolari/leapp"></a>
-  <a href="https://join.slack.com/t/noovolari/shared_invite/zt-opn8q98k-HDZfpJ2_2U3RdTnN~u_B~Q"><img src="https://img.shields.io/badge/slack-online-green" alt="Slack"></a>
+  <a href="https://github.com/Noovolari/leapp/discussions"><img src="https://img.shields.io/github/discussions/Noovolari/leapp" alt="GitHub Discussions"></a>
   <img src="https://d3o59asa8udcq9.cloudfront.net/coverage-badges/core-badges.svg">
   <img src="https://d3o59asa8udcq9.cloudfront.net/coverage-badges/cli-badges.svg">
 </p>
@@ -70,7 +71,7 @@ You can report bugs or suggest features using the GitHub issues channel; moreove
 
 We want to thank you all!
 
-<a href="https://github.com/noovolari/leapp/graphs/contributors"><img src="https://opencollective.com/noovolari/contributors.svg?width=800&button=false" /></a>
+See everyone who contributed in the [contributors graph](https://github.com/Noovolari/leapp/graphs/contributors).
 
 # Our Sponsors
 
@@ -88,7 +89,7 @@ Refer to the documentation [website](https://docs.leapp.cloud).
 
 # Contacts
 
-You can chat with us inside our community so [join us](https://join.slack.com/t/noovolari/shared_invite/zt-noc0ju05-18_GRX~Zi6Jz8~95j5CySA), or send us a message through the [contacts form](https://www.leapp.cloud/contacts).
+You can talk with us and other users in [GitHub Discussions](https://github.com/Noovolari/leapp/discussions), or send us a message through the [contacts form](https://www.leapp.cloud/contacts).
 
 # License
 [Mozilla Public License v2.0](https://github.com/Noovolari/leapp/blob/master/LICENSE)

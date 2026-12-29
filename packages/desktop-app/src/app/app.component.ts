@@ -30,6 +30,7 @@ import { PluginManagerService } from "@noovolari/leapp-core/plugin-sdk/plugin-ma
 import { ExtensionWebsocketService } from "./services/extension-websocket.service";
 import { TeamService, Role } from "./services/team-service";
 import { AnalyticsService } from "./services/analytics.service";
+import { PluginInstallService } from "./services/plugin-install.service";
 
 @Component({
   selector: "app-root",
@@ -72,7 +73,8 @@ export class AppComponent implements OnInit {
     private appNativeService: AppNativeService,
     private extensionWebsocketService: ExtensionWebsocketService,
     private analyticsService: AnalyticsService,
-    private updaterService: UpdaterService
+    private updaterService: UpdaterService,
+    private pluginInstallService: PluginInstallService
   ) {
     appProviderService.mfaCodePrompter = mfaCodePrompter;
     appProviderService.awsAuthenticationService = awsAuthenticationService;
@@ -184,8 +186,7 @@ export class AppComponent implements OnInit {
           teamMemberLastName = decodeURIComponent(splitByAmpersand[2].split("=")[1]);
           teamMemberTeamName = decodeURIComponent(splitByAmpersand[3].split("=")[1]);
         } else if (!constants.disablePluginSystem) {
-          await this.pluginManagerService.installPlugin(deepLink);
-          await this.pluginManagerService.loadFromPluginDir();
+          await this.pluginInstallService.handleLink(deepLink);
         }
       } catch (err) {
         this.loggingService.log(new LoggedEntry(`Error in install plugin from file: ${err.toString()}`, this, LogLevel.info));
@@ -313,7 +314,7 @@ export class AppComponent implements OnInit {
           this.router.navigate(["/lock"], { queryParams: { teamMemberEmail, teamMemberFirstName, teamMemberLastName, teamMemberTeamName } });
         }
       } else if (!constants.disablePluginSystem) {
-        this.pluginManagerService.installPlugin(url);
+        this.pluginInstallService.handleLink(url);
       }
     });
   }

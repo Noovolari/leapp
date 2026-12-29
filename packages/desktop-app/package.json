@@ -177,7 +177,7 @@
     "electron-log": "5.4.4",
     "electron-updater": "6.8.12",
     "emoji-regex": "^8.0.0",
-    "folder-hash": "^4.0.2",
+    "folder-hash": "4.0.4",
     "follow-redirects": "1.16.2",
     "fs-extra": "11.4.1",
     "github-url-to-object": "^4.0.6",

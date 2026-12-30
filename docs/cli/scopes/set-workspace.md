@@ -14,7 +14,7 @@ USAGE
   $ leapp set-workspace [WORKSPACENAME]
 
 ARGUMENTS
-  WORKSPACENAME  name of the Leapp Team remote workspace or local
+  [WORKSPACENAME]  name of the Leapp Team remote workspace or local
 
 DESCRIPTION
   Set the current Leapp workspace
@@ -27,4 +27,4 @@ EXAMPLES
   $leapp team set-workspace WORKSPACE-NAME
 ```
 
-_See code: [dist/commands/set-workspace.ts](https://github.com/noovolari/leapp/blob/v0.1.65/dist/commands/set-workspace.ts)_
+_See code: [src/commands/set-workspace.ts](https://github.com/noovolari/leapp/blob/v0.1.66/src/commands/set-workspace.ts)_

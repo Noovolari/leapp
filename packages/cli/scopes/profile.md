@@ -12,7 +12,7 @@ Leapp AWS Multi-profile management
 
 Create a new AWS named profile
 
-```
+```console
 USAGE
   $ leapp profile create [--profileName <value>]
 
@@ -28,13 +28,13 @@ EXAMPLES
   $leapp profile create --profileName PROFILENAME
 ```
 
-_See code: [src/commands/profile/create.ts](https://github.com/noovolari/leapp/blob/v0.1.65/src/commands/profile/create.ts)_
+_See code: [src/commands/profile/create.ts](https://github.com/noovolari/leapp/blob/v0.1.66/src/commands/profile/create.ts)_
 
 ## `leapp profile delete`
 
 Delete an AWS named profile
 
-```
+```console
 USAGE
   $ leapp profile delete [--profileId <value>] [-f]
 
@@ -53,13 +53,13 @@ EXAMPLES
   $leapp profile delete --profileId PROFILEID [--force, -f]
 ```
 
-_See code: [src/commands/profile/delete.ts](https://github.com/noovolari/leapp/blob/v0.1.65/src/commands/profile/delete.ts)_
+_See code: [src/commands/profile/delete.ts](https://github.com/noovolari/leapp/blob/v0.1.66/src/commands/profile/delete.ts)_
 
 ## `leapp profile edit`
 
 Rename an AWS named profile
 
-```
+```console
 USAGE
   $ leapp profile edit [--profileId <value>] [--profileName <value>]
 
@@ -76,13 +76,13 @@ EXAMPLES
   $leapp profile edit --profileId ID --profileName PROFILENAME
 ```
 
-_See code: [src/commands/profile/edit.ts](https://github.com/noovolari/leapp/blob/v0.1.65/src/commands/profile/edit.ts)_
+_See code: [src/commands/profile/edit.ts](https://github.com/noovolari/leapp/blob/v0.1.66/src/commands/profile/edit.ts)_
 
 ## `leapp profile list`
 
 Show profile list
 
-```
+```console
 USAGE
   $ leapp profile list [--columns <value> | -x] [--sort <value>] [--filter <value>] [--output csv|json|yaml |  |
     [--csv | --no-truncate]] [--no-header | ]
@@ -105,4 +105,4 @@ EXAMPLES
   $leapp profile list
 ```
 
-_See code: [src/commands/profile/list.ts](https://github.com/noovolari/leapp/blob/v0.1.65/src/commands/profile/list.ts)_
+_See code: [src/commands/profile/list.ts](https://github.com/noovolari/leapp/blob/v0.1.66/src/commands/profile/list.ts)_

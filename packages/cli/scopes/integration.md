@@ -14,7 +14,7 @@ Leapp Integrations management
 
 Create a new integration
 
-```
+```console
 USAGE
   $ leapp integration create [--integrationAlias <value>] [--integrationPortalUrl <value>] [--integrationRegion <value>]
     [--integrationType AWS-SSO|AZURE] [--integrationTenantId <value>] [--integrationLocation <value>]
@@ -39,13 +39,13 @@ EXAMPLES
   $leapp integration create --integrationType AZURE --integrationAlias ALIAS --integrationTenantId TENANT --integrationLocation LOCATION
 ```
 
-_See code: [src/commands/integration/create.ts](https://github.com/noovolari/leapp/blob/v0.1.65/src/commands/integration/create.ts)_
+_See code: [src/commands/integration/create.ts](https://github.com/noovolari/leapp/blob/v0.1.66/src/commands/integration/create.ts)_
 
 ## `leapp integration delete`
 
 Delete an integration
 
-```
+```console
 USAGE
   $ leapp integration delete [--integrationId <value>]
 
@@ -61,13 +61,13 @@ EXAMPLES
   $leapp integration delete --integrationId ID
 ```
 
-_See code: [src/commands/integration/delete.ts](https://github.com/noovolari/leapp/blob/v0.1.65/src/commands/integration/delete.ts)_
+_See code: [src/commands/integration/delete.ts](https://github.com/noovolari/leapp/blob/v0.1.66/src/commands/integration/delete.ts)_
 
 ## `leapp integration list`
 
 Show integrations list
 
-```
+```console
 USAGE
   $ leapp integration list [--columns <value> | -x] [--sort <value>] [--filter <value>] [--output csv|json|yaml |  |
     [--csv | --no-truncate]] [--no-header | ]
@@ -90,13 +90,13 @@ EXAMPLES
   $leapp integration list
 ```
 
-_See code: [src/commands/integration/list.ts](https://github.com/noovolari/leapp/blob/v0.1.65/src/commands/integration/list.ts)_
+_See code: [src/commands/integration/list.ts](https://github.com/noovolari/leapp/blob/v0.1.66/src/commands/integration/list.ts)_
 
 ## `leapp integration login`
 
 Login to synchronize integration sessions
 
-```
+```console
 USAGE
   $ leapp integration login [--integrationId <value>]
 
@@ -112,13 +112,13 @@ EXAMPLES
   $leapp integration login --integrationId ID
 ```
 
-_See code: [src/commands/integration/login.ts](https://github.com/noovolari/leapp/blob/v0.1.65/src/commands/integration/login.ts)_
+_See code: [src/commands/integration/login.ts](https://github.com/noovolari/leapp/blob/v0.1.66/src/commands/integration/login.ts)_
 
 ## `leapp integration logout`
 
 Logout from an integration
 
-```
+```console
 USAGE
   $ leapp integration logout [--integrationId <value>]
 
@@ -134,13 +134,13 @@ EXAMPLES
   $leapp integration logout --integrationId ID
 ```
 
-_See code: [src/commands/integration/logout.ts](https://github.com/noovolari/leapp/blob/v0.1.65/src/commands/integration/logout.ts)_
+_See code: [src/commands/integration/logout.ts](https://github.com/noovolari/leapp/blob/v0.1.66/src/commands/integration/logout.ts)_
 
 ## `leapp integration sync`
 
 Synchronize integration sessions
 
-```
+```console
 USAGE
   $ leapp integration sync [--integrationId <value>]
 
@@ -156,4 +156,4 @@ EXAMPLES
   $leapp integration sync --integrationId ID
 ```
 
-_See code: [src/commands/integration/sync.ts](https://github.com/noovolari/leapp/blob/v0.1.65/src/commands/integration/sync.ts)_
+_See code: [src/commands/integration/sync.ts](https://github.com/noovolari/leapp/blob/v0.1.66/src/commands/integration/sync.ts)_

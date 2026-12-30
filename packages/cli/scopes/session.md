@@ -21,7 +21,7 @@ Sessions management
 
 Add a new session
 
-```
+```console
 USAGE
   $ leapp session add [--providerType aws] [--accessKey <value>] [--idpArn <value>] [--idpUrl <value>]
     [--mfaDevice <value>] [--sessionName <value>] [--parentSessionId <value>] [--profileId <value>] [--region <value>]
@@ -62,13 +62,13 @@ EXAMPLES
   $leapp session add --providerType aws --sessionType awsIamUser --sessionName NAME --region AWSREGION --profileId PROFILEID --accessKey ACCESSKEY --secretKey SECRETKEY (--mfaDevice MFADEVICEARN)
 ```
 
-_See code: [src/commands/session/add.ts](https://github.com/noovolari/leapp/blob/v0.1.65/src/commands/session/add.ts)_
+_See code: [src/commands/session/add.ts](https://github.com/noovolari/leapp/blob/v0.1.66/src/commands/session/add.ts)_
 
 ## `leapp session change-profile`
 
 Change a session named-profile
 
-```
+```console
 USAGE
   $ leapp session change-profile [--sessionId <value>] [--profileId <value>]
 
@@ -85,13 +85,13 @@ EXAMPLES
   $leapp session change-profile --profileId PROFILEID --sessionId SESSIONID
 ```
 
-_See code: [src/commands/session/change-profile.ts](https://github.com/noovolari/leapp/blob/v0.1.65/src/commands/session/change-profile.ts)_
+_See code: [src/commands/session/change-profile.ts](https://github.com/noovolari/leapp/blob/v0.1.66/src/commands/session/change-profile.ts)_
 
 ## `leapp session change-region`
 
 Change a session region
 
-```
+```console
 USAGE
   $ leapp session change-region [--sessionId <value>] [--region <value>]
 
@@ -108,13 +108,13 @@ EXAMPLES
   $leapp session change-region --sessionId SESSIONID --region REGION
 ```
 
-_See code: [src/commands/session/change-region.ts](https://github.com/noovolari/leapp/blob/v0.1.65/src/commands/session/change-region.ts)_
+_See code: [src/commands/session/change-region.ts](https://github.com/noovolari/leapp/blob/v0.1.66/src/commands/session/change-region.ts)_
 
 ## `leapp session current`
 
 Provides info about the current active session for a selected profile (if no profile is provided, it uses the profile default)
 
-```
+```console
 USAGE
   $ leapp session current [-i] [-p <value>] [-r aws|azure] [-f <value>]
 
@@ -135,13 +135,13 @@ EXAMPLES
   $leapp session current --format "alias accountNumber" --inline --provider aws
 ```
 
-_See code: [src/commands/session/current.ts](https://github.com/noovolari/leapp/blob/v0.1.65/src/commands/session/current.ts)_
+_See code: [src/commands/session/current.ts](https://github.com/noovolari/leapp/blob/v0.1.66/src/commands/session/current.ts)_
 
 ## `leapp session delete`
 
 Delete a session
 
-```
+```console
 USAGE
   $ leapp session delete [--sessionId <value>] [-f]
 
@@ -160,13 +160,13 @@ EXAMPLES
   $leapp session delete --sessionId SESSIONID [--force, -f]
 ```
 
-_See code: [src/commands/session/delete.ts](https://github.com/noovolari/leapp/blob/v0.1.65/src/commands/session/delete.ts)_
+_See code: [src/commands/session/delete.ts](https://github.com/noovolari/leapp/blob/v0.1.66/src/commands/session/delete.ts)_
 
 ## `leapp session generate SESSIONID`
 
 Generate STS temporary credentials for the given AWS session id
 
-```
+```console
 USAGE
   $ leapp session generate SESSIONID
 
@@ -180,13 +180,13 @@ EXAMPLES
   $leapp session generate 0a1b2c3d-4e5f-6a7b-8c9d-0e1f2a3b4c5d
 ```
 
-_See code: [src/commands/session/generate.ts](https://github.com/noovolari/leapp/blob/v0.1.65/src/commands/session/generate.ts)_
+_See code: [src/commands/session/generate.ts](https://github.com/noovolari/leapp/blob/v0.1.66/src/commands/session/generate.ts)_
 
 ## `leapp session get-id`
 
 Get session id
 
-```
+```console
 USAGE
   $ leapp session get-id
 
@@ -197,13 +197,13 @@ EXAMPLES
   $leapp session get-id
 ```
 
-_See code: [src/commands/session/get-id.ts](https://github.com/noovolari/leapp/blob/v0.1.65/src/commands/session/get-id.ts)_
+_See code: [src/commands/session/get-id.ts](https://github.com/noovolari/leapp/blob/v0.1.66/src/commands/session/get-id.ts)_
 
 ## `leapp session list`
 
 Show sessions list with all properties; filter query is case sensitive
 
-```
+```console
 USAGE
   $ leapp session list [--columns <value> | -x] [--sort <value>] [--filter <value>] [--output csv|json|yaml |  |
     [--csv | --no-truncate]] [--no-header | ]
@@ -238,13 +238,13 @@ EXAMPLES
   $leapp session list --filter="Status=Foo"
 ```
 
-_See code: [src/commands/session/list.ts](https://github.com/noovolari/leapp/blob/v0.1.65/src/commands/session/list.ts)_
+_See code: [src/commands/session/list.ts](https://github.com/noovolari/leapp/blob/v0.1.66/src/commands/session/list.ts)_
 
 ## `leapp session open-web-console`
 
 Open an AWS Web Console
 
-```
+```console
 USAGE
   $ leapp session open-web-console [--sessionId <value>] [-p]
 
@@ -261,13 +261,13 @@ EXAMPLES
   $leapp session open-web-console --sessionId SESSIONID [--print, -p]
 ```
 
-_See code: [src/commands/session/open-web-console.ts](https://github.com/noovolari/leapp/blob/v0.1.65/src/commands/session/open-web-console.ts)_
+_See code: [src/commands/session/open-web-console.ts](https://github.com/noovolari/leapp/blob/v0.1.66/src/commands/session/open-web-console.ts)_
 
 ## `leapp session run-aws-credential-plugin`
 
 Run a Leapp Plugin
 
-```
+```console
 USAGE
   $ leapp session run-aws-credential-plugin [--sessionId <value>] [--pluginName <value>]
 
@@ -284,13 +284,13 @@ EXAMPLES
   $leapp session run-plugin --sessionName SESSIONAME --pluginName PLUGINNAME
 ```
 
-_See code: [src/commands/session/run-aws-credential-plugin.ts](https://github.com/noovolari/leapp/blob/v0.1.65/src/commands/session/run-aws-credential-plugin.ts)_
+_See code: [src/commands/session/run-aws-credential-plugin.ts](https://github.com/noovolari/leapp/blob/v0.1.66/src/commands/session/run-aws-credential-plugin.ts)_
 
 ## `leapp session start [SESSIONNAME]`
 
 Start a session
 
-```
+```console
 USAGE
   $ leapp session start [SESSIONNAME] [--sessionId <value>] [--sessionRole <value>] [--noInteractive]
 
@@ -318,13 +318,13 @@ EXAMPLES
   $leapp session start --sessionId SESSIONID
 ```
 
-_See code: [src/commands/session/start.ts](https://github.com/noovolari/leapp/blob/v0.1.65/src/commands/session/start.ts)_
+_See code: [src/commands/session/start.ts](https://github.com/noovolari/leapp/blob/v0.1.66/src/commands/session/start.ts)_
 
 ## `leapp session start-ssm-session`
 
 Start an AWS SSM session
 
-```
+```console
 USAGE
   $ leapp session start-ssm-session [--sessionId <value>] [--region <value>] [--ssmInstanceId <value>]
 
@@ -342,13 +342,13 @@ EXAMPLES
   $leapp session start-ssm-session --sessionId SESSIONID --region AWSREGION --ssmInstanceId EC2INSTANCEID
 ```
 
-_See code: [src/commands/session/start-ssm-session.ts](https://github.com/noovolari/leapp/blob/v0.1.65/src/commands/session/start-ssm-session.ts)_
+_See code: [src/commands/session/start-ssm-session.ts](https://github.com/noovolari/leapp/blob/v0.1.66/src/commands/session/start-ssm-session.ts)_
 
 ## `leapp session stop [SESSIONNAME]`
 
 Stop a session
 
-```
+```console
 USAGE
   $ leapp session stop [SESSIONNAME] [--sessionId <value>] [--sessionRole <value>] [--noInteractive]
 
@@ -376,4 +376,4 @@ EXAMPLES
   $leapp session stop --sessionId SESSIONID
 ```
 
-_See code: [src/commands/session/stop.ts](https://github.com/noovolari/leapp/blob/v0.1.65/src/commands/session/stop.ts)_
+_See code: [src/commands/session/stop.ts](https://github.com/noovolari/leapp/blob/v0.1.66/src/commands/session/stop.ts)_

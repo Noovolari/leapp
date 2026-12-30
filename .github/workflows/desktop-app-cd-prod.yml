@@ -17,7 +17,7 @@ jobs:
       validator: ${{ steps.validator.outputs.VALID_TAG }}
       tag-version: ${{ steps.validator.outputs.TAG_VERSION }}
       tag-version-without-v: ${{ steps.validator.outputs.TAG_VERSION_WITHOUT_V }}
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -274,7 +274,7 @@ jobs:
 
 
   build-macos-x64:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     needs: [ tag-validation ]
     if: needs.tag-validation.outputs.validator == 1
     steps:
@@ -343,7 +343,7 @@ jobs:
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         with:
-          timeout_minutes: 20
+          timeout_minutes: 30
           max_attempts: 5
           command: |
             cd packages/desktop-app
@@ -392,7 +392,7 @@ jobs:
 
   build-macos-arm:
     runs-on: macos-latest
-    needs: [ tag-validation, build-macos-x64 ]
+    needs: [ tag-validation ]
     if: needs.tag-validation.outputs.validator == 1
     steps:
       - uses: actions/checkout@v4

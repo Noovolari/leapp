@@ -274,7 +274,7 @@ jobs:
 
 
   build-macos-x64:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     needs: [ tag-validation ]
     if: needs.tag-validation.outputs.validator == 1
     steps:
@@ -343,7 +343,7 @@ jobs:
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         with:
-          timeout_minutes: 20
+          timeout_minutes: 30
           max_attempts: 5
           command: |
             cd packages/desktop-app

@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
-### [0.26.2](https://github.com/Noovolari/leapp/compare/v0.26.1...v0.26.2) (2026-12-29)
+### [0.26.2](https://github.com/Noovolari/leapp/compare/v0.26.1...v0.26.2) (2026-12-30)
 
 As promised, here is a maintenance release: we brought Leapp's libraries up to date, closing a gap of several major versions, and addressed all the points listed below. In the first days of the new year, we will share our plans for the future of the project (spoiler alert: Leapp is here to stay!).
 
@@ -26,7 +26,7 @@ This release comes with Leapp CLI 0.1.66 and Leapp Core 0.1.166.
 * fixed plugin downloads: packages that don't match the npm checksum, or whose name could reach outside the plugins folder, are now refused
 * fixed login windows and navigation security: SAML and SSO windows run sandboxed, and the main window can't navigate away from the app
 * fixed link and dialog handling: only `https:` and `mailto:` links are opened, and names coming from AWS are shown as plain text
-* fixed dependencies security issues (tar from 6 to 8, ws and others): no known advisories in what the app and the CLI ship
+* fixed dependencies security issues (tar from 6 to 8, ws and others): no known advisories of medium or higher severity in what the app and the CLI ship
 
 ### [0.26.1](https://github.com/Noovolari/leapp/compare/v0.26.0...v0.26.1) (2024-06-05)
 
